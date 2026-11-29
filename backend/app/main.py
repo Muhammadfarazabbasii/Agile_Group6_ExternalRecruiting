@@ -1,8 +1,10 @@
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from .database import Base, engine
 from .routers import catalogue, group7, rates, suppliers, versions
@@ -50,3 +52,10 @@ app.include_router(rates.router)
 def health():
     """Health endpoint (course requirement: observability)."""
     return {"status": "ok"}
+
+
+# Cloud: the deploy workflow copies the built React app into backend/static. If that folder exists, the API
+# also serves the web pages, so frontend and API share one address. Must stay the last route (it matches "/").
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+if (STATIC_DIR / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="frontend")
