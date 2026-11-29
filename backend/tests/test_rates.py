@@ -369,4 +369,4 @@ def test_every_rate_change_is_in_the_audit_trail(client, draft, roles):
     entries = [e for e in rate_audit(client) if e["action"].startswith("RATE_")]
     assert [e["action"] for e in entries] == ["RATE_DELETE", "RATE_CHANGE", "RATE_ADD"]
     assert "900 EUR -> " in next(e for e in entries if e["action"] == "RATE_CHANGE")["detail"]
-    assert all(e["actor"] == "Anna" for e in entries)
+    assert all(e["actor"] == "Abbasi" for e in entries)

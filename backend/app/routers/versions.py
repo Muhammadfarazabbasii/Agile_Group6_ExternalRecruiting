@@ -17,6 +17,8 @@ from ..schemas_versions import (
     RateOut,
     RatesIn,
     StatusIn,
+    TRAVEL_CAP_UNIT,
+    TravelCapIn,
     VersionCreate,
     VersionOut,
 )
@@ -224,16 +226,46 @@ def save_rates(
                 currency=item.currency,
             )
         )
-    version.travel_surcharge_cap = body.travel_surcharge_cap
+    if "travel_surcharge_cap" in body.model_fields_set:  # left out = the cap stays as it is (US-05)
+        version.travel_surcharge_cap = body.travel_surcharge_cap
     db.flush()
     db.expire(version, ["rates"])
-    cap = body.travel_surcharge_cap if body.travel_surcharge_cap is not None else "none"
+    cap = version.travel_surcharge_cap if version.travel_surcharge_cap is not None else "none"
     log(
         db, user, "contract_version", version.id, "UPDATE",
         f"version {version.version_number}: {len(body.rates)} rate(s) saved, travel cap {cap}",
     )
     db.commit()
     db.refresh(version)
+    return version_out(version)
+
+
+def cap_text(value: float | None) -> str:
+    return "none" if value is None else f"{value:g} {TRAVEL_CAP_UNIT}"
+
+
+@router.put("/contract-versions/{version_id}/travel-cap", response_model=VersionOut)
+def save_travel_cap(
+    version_id: str,
+    body: TravelCapIn,
+    user: User = Depends(require_sourcing_manager),
+    db: Session = Depends(get_db),
+):
+    """US-05: sets, changes or removes (null) the travel surcharge cap of a version, without touching its rates.
+    There is exactly one cap per version and it applies to all roles and seniority levels.
+    Only while the version is DRAFT or IN_NEGOTIATION. The cap is an amount in EUR."""
+    version = get_version_or_404(db, version_id)
+    if not rules.is_editable(version.status):
+        raise HTTPException(status_code=409, detail=f"A {version.status} version cannot be changed")
+    before, after = version.travel_surcharge_cap, body.travel_surcharge_cap
+    if before != after:
+        version.travel_surcharge_cap = after
+        log(
+            db, user, "contract_version", version.id, "UPDATE",
+            f"version {version.version_number}: travel cap {cap_text(before)} -> {cap_text(after)}",
+        )
+        db.commit()
+        db.refresh(version)
     return version_out(version)
 
 

@@ -124,7 +124,7 @@ def test_audit_trail_records_who_what(client):
     client.post(f"/api/roles/{role['id']}/deactivate", headers=SOURCING_MANAGER)
     entries = client.get("/api/audit-log", headers=SOURCING_MANAGER).json()
     assert [e["action"] for e in entries] == ["DEACTIVATE", "CREATE", "CREATE"]  # newest first
-    assert all(e["actor"] == "Anna" for e in entries)
+    assert all(e["actor"] == "Abbasi" for e in entries)
     assert client.get("/api/audit-log", headers=HIRING_MANAGER).status_code == 403
 
 

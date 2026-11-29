@@ -172,6 +172,7 @@ export default function ContractVersions({ contract, canEdit, run }) {
                           catalogue={catalogue}
                           canEdit={canEdit}
                           onSave={(body) => act(() => api.saveRates(v.id, body))}
+                          onSaveCap={(cap) => act(() => api.saveTravelCap(v.id, cap))}
                         />
                       </td>
                     </tr>
@@ -271,12 +272,11 @@ function buildGroups(catalogue, rates) {
 // Empty text means "not allowed". Compare numbers, so "900" and "900.00" count as the same.
 const normalise = (text) => (text == null || String(text).trim() === "" ? null : Number(text));
 
-function VersionRates({ version, catalogue, canEdit, onSave }) {
+function VersionRates({ version, catalogue, canEdit, onSave, onSaveCap }) {
   const banner = STATUS_BANNER[version.status];
   const canChange = canEdit && version.editable;
   const [editing, setEditing] = useState(false);
   const [cells, setCells] = useState({});
-  const [cap, setCap] = useState("");
   const [problems, setProblems] = useState([]);
   const [busy, setBusy] = useState(false);
 
@@ -292,11 +292,9 @@ function VersionRates({ version, catalogue, canEdit, onSave }) {
   // Without any role there is no row to enter a rate in. Roles that are deactivated still show, so their rates can be cleared.
   const anyRole = groups.some((g) => g.roles.length > 0);
   const savedCells = cellsFromVersion(version);
-  const savedCap = version.travel_surcharge_cap == null ? "" : String(version.travel_surcharge_cap);
 
   function startEditing() {
     setCells(cellsFromVersion(version));
-    setCap(savedCap);
     setProblems([]);
     setEditing(true);
   }
@@ -307,7 +305,6 @@ function VersionRates({ version, catalogue, canEdit, onSave }) {
   for (const key of allKeys) {
     if (normalise(savedCells[key]) !== normalise(cells[key])) changes += 1;
   }
-  if (normalise(savedCap) !== normalise(cap)) changes += 1;
 
   function discard() {
     if (changes > 0 && !window.confirm("Discard your unsaved changes to the rates?")) return;
@@ -339,16 +336,14 @@ function VersionRates({ version, catalogue, canEdit, onSave }) {
         }
       }
     }
-    if (cap.trim() !== "" && !(Number(cap) >= 0)) {
-      found.push({ key: "cap", text: "The travel surcharge cap must be zero or more, or left empty." });
-    }
     if (found.length > 0) {
       setProblems(found);
       return;
     }
     setProblems([]);
     setBusy(true);
-    const ok = await onSave({ travel_surcharge_cap: cap.trim() === "" ? null : Number(cap), rates });
+    // The cap is not sent here: it is changed in its own box (US-05) and stays as it is.
+    const ok = await onSave({ rates });
     setBusy(false);
     if (ok) setEditing(false);
   }
@@ -363,7 +358,6 @@ function VersionRates({ version, catalogue, canEdit, onSave }) {
         <p className="muted">
           Maximum daily rate in {CURRENCY} for each role and seniority level.
           {combinations > 0 && ` ${withRate} of ${combinations} combinations have a rate; the others are not allowed.`}
-          {` Travel surcharge cap: ${savedCap === "" ? "none" : `${savedCap} ${CURRENCY}`}.`}
         </p>
         {!anyRole ? (
           <NoRolesNotice />
@@ -378,13 +372,12 @@ function VersionRates({ version, catalogue, canEdit, onSave }) {
             <RateGridTable groups={groups} rates={version.rates} />
           </>
         )}
-        {canChange && (
+        {canChange && anyRole && (
           <div className="form-actions mt">
-            <button className="primary" onClick={startEditing}>
-              {anyRole ? "Edit rates" : "Edit travel cap"}
-            </button>
+            <button className="primary" onClick={startEditing}>Edit rates</button>
           </div>
         )}
+        <TravelCapBox version={version} canChange={canChange} onSaveCap={onSaveCap} />
       </div>
     );
   }
@@ -407,20 +400,6 @@ function VersionRates({ version, catalogue, canEdit, onSave }) {
           </ul>
         </div>
       )}
-      <label className="inline" htmlFor={`cap-${version.id}`}>
-        Travel surcharge cap in {CURRENCY} (optional)
-        <input
-          id={`cap-${version.id}`}
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="0.01"
-          value={cap}
-          aria-invalid={invalid.has("cap")}
-          onChange={(e) => setCap(e.target.value)}
-        />
-      </label>
-
       {!anyRole ? (
         <NoRolesNotice />
       ) : (
@@ -444,6 +423,97 @@ function VersionRates({ version, catalogue, canEdit, onSave }) {
   );
 }
 
+// US-05: the travel surcharge cap of the version. One amount in EUR per version, valid for all roles and levels,
+// shown next to the rates. It has its own Save button and can only be changed while the version is DRAFT or IN_NEGOTIATION.
+function TravelCapBox({ version, canChange, onSaveCap }) {
+  const saved = version.travel_surcharge_cap == null ? "" : String(version.travel_surcharge_cap);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(saved);
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function startEditing() {
+    setText(saved);
+    setProblem("");
+    setEditing(true);
+  }
+
+  // Checks the text before it is sent. Empty means "no cap".
+  function check(value) {
+    const raw = value.trim();
+    if (raw === "") return { cap: null };
+    const number = Number(raw);
+    if (!Number.isFinite(number) || number < 0) return { error: "The cap must be zero or more, or left empty for no cap." };
+    if (number > 100000) return { error: "The cap cannot be more than 100000." };
+    if (Math.abs(number * 100 - Math.round(number * 100)) > 1e-6) return { error: "The cap can have at most two decimals." };
+    return { cap: number };
+  }
+
+  async function save(value) {
+    const result = check(value);
+    if (result.error) {
+      setProblem(result.error);
+      return;
+    }
+    setProblem("");
+    setBusy(true);
+    const ok = await onSaveCap(result.cap);
+    setBusy(false);
+    if (ok) setEditing(false);
+  }
+
+  return (
+    <div className="cap-box" aria-label="Travel surcharge cap">
+      <h4>Travel surcharge cap</h4>
+      {!editing ? (
+        <>
+          <p>
+            {saved === "" ? <span className="muted">No cap set.</span> : <strong>{saved} {CURRENCY}</strong>}
+          </p>
+          <p className="muted">
+            One amount in {CURRENCY} for this version. It applies to all roles and seniority levels.
+            {!version.editable && " This version is read only, so the cap cannot be changed."}
+          </p>
+          {canChange && (
+            <div className="form-actions">
+              <button className="primary" onClick={startEditing}>{saved === "" ? "Set travel cap" : "Edit travel cap"}</button>
+            </div>
+          )}
+        </>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            save(text);
+          }}
+          noValidate
+        >
+          <label className="inline" htmlFor={`cap-${version.id}`}>
+            Travel surcharge cap in {CURRENCY} (leave empty for no cap)
+            <input
+              id={`cap-${version.id}`}
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={text}
+              aria-invalid={problem !== ""}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </label>
+          {problem && <div className="error" role="alert">{problem}</div>}
+          <div className="form-actions mt">
+            <button type="submit" className="primary" disabled={busy || text.trim() === saved}>
+              {busy ? "Saving..." : "Save cap"}
+            </button>
+            <button type="button" onClick={() => setEditing(false)} disabled={busy}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 // Shown instead of the grid when the role list is empty: a rate needs a role and a level to belong to.
 function NoRolesNotice() {
   return (
@@ -451,7 +521,7 @@ function NoRolesNotice() {
       <strong>No roles to price yet.</strong>
       <p className="muted">
         Maximum rates are entered per role and seniority level, so the role list needs at least one role. Add roles in
-        the "Role catalogue" tab, then come back here. The travel surcharge cap can still be changed.
+        the "Role catalogue" tab, then come back here. The travel surcharge cap below can still be set.
       </p>
     </div>
   );

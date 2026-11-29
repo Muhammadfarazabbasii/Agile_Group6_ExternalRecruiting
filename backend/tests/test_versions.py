@@ -387,4 +387,4 @@ def test_every_version_change_is_in_the_audit_trail(client, contract, roles):
     move(client, v1["id"], "ACTIVE")
     actions = [e["action"] for e in audit(client)]
     assert actions == ["ACTIVATE", "STATUS", "UPDATE", "CREATE"]
-    assert all(e["actor"] == "Anna" for e in audit(client))
+    assert all(e["actor"] == "Abbasi" for e in audit(client))

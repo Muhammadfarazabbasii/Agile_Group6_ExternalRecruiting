@@ -22,3 +22,12 @@ def test_cors_allows_the_configured_origin_only(client):
     assert ok.headers.get("access-control-allow-origin") == "http://localhost:5173"
     bad = client.options("/health", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})
     assert "access-control-allow-origin" not in bad.headers
+
+
+def test_static_folder_is_next_to_app_package():
+    """main.py looks for the built React app in backend/static (the deploy workflow copies it there)."""
+    from pathlib import Path
+
+    import app.main as main_module
+
+    assert main_module.STATIC_DIR == Path(main_module.__file__).resolve().parent.parent / "static"

@@ -10,7 +10,7 @@ from app.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import seed  # noqa: E402
 
-SOURCING_MANAGER = {"X-User-Role": "SOURCING_MANAGER", "X-User-Name": "Anna"}
+SOURCING_MANAGER = {"X-User-Role": "SOURCING_MANAGER", "X-User-Name": "Abbasi"}
 HIRING_MANAGER = {"X-User-Role": "HIRING_MANAGER", "X-User-Name": "Ben"}
 
 
