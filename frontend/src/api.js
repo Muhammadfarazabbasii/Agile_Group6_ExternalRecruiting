@@ -5,7 +5,7 @@
 // (for example https://my-backend.azurewebsites.net). Empty means: same address, as with the Vite dev proxy.
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
-let currentUser = { name: "Anna", role: "SOURCING_MANAGER" };
+let currentUser = { name: "Abbasi", role: "SOURCING_MANAGER" };
 
 export function setUser(user) {
   currentUser = user;
@@ -71,6 +71,8 @@ export const api = {
   versions: (contractId) => request(`/api/framework-contracts/${contractId}/versions`),
   createVersion: (contractId, body) => post(`/api/framework-contracts/${contractId}/versions`, body),
   saveRates: (versionId, body) => request(`/api/contract-versions/${versionId}/rates`, { method: "PUT", body: JSON.stringify(body) }),
+  saveTravelCap: (versionId, cap) =>
+    request(`/api/contract-versions/${versionId}/travel-cap`, { method: "PUT", body: JSON.stringify({ travel_surcharge_cap: cap }) }),
   changeVersionStatus: (versionId, status) => post(`/api/contract-versions/${versionId}/status`, { status }),
   compareVersions: (contractId, fromVersion, toVersion) =>
     request(`/api/framework-contracts/${contractId}/versions/compare?from_version=${fromVersion}&to_version=${toVersion}`),

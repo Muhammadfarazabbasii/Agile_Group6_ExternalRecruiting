@@ -4,7 +4,7 @@ import Catalogue from "./pages/Catalogue.jsx";
 import Suppliers from "./pages/Suppliers.jsx";
 
 const USERS = {
-  SOURCING_MANAGER: { name: "Anna", role: "SOURCING_MANAGER", label: "Sourcing Manager (can edit)" },
+  SOURCING_MANAGER: { name: "Abbasi", role: "SOURCING_MANAGER", label: "Sourcing Manager (can edit)" },
   HIRING_MANAGER: { name: "Ben", role: "HIRING_MANAGER", label: "Hiring Manager (read only)" },
 };
 

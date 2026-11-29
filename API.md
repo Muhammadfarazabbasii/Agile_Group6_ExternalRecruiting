@@ -163,7 +163,8 @@ Only one version per framework contract can be `ACTIVE`. The database enforces t
 | GET | `/api/framework-contracts/{id}/versions` | | All versions, oldest first, each with its rates |
 | POST | `/api/framework-contracts/{id}/versions` | `{"status": "DRAFT", "version_date": "2026-11-26", "copy_previous": true}` | 201. `version_date` defaults to today. `copy_previous: true` copies the rates and travel cap of the latest version; rates of deactivated roles are left out. 409 if there is no version to copy from or the contract is terminated |
 | GET | `/api/contract-versions/{id}` | | One version with its rates. `editable` tells whether it can still be changed |
-| PUT | `/api/contract-versions/{id}/rates` | `{"travel_surcharge_cap": 60, "rates": [{"role_id": "...", "seniority": "SENIOR", "max_daily_rate": 850, "currency": "EUR"}]}` | Replaces all rates and the cap (used by the rate grid). 422 for a role that does not exist or is deactivated, a role and level given twice, a rate not above 0, or a missing currency. 409 if the version is `ACTIVE` or `SUPERSEDED` |
+| PUT | `/api/contract-versions/{id}/rates` | `{"travel_surcharge_cap": 60, "rates": [{"role_id": "...", "seniority": "SENIOR", "max_daily_rate": 850, "currency": "EUR"}]}` | Replaces all rates (used by the rate grid). `travel_surcharge_cap`: if the field is left out the cap stays as it is, `null` removes it. 422 for a role that does not exist or is deactivated, a role and level given twice, a rate not above 0, or a missing currency. 409 if the version is `ACTIVE` or `SUPERSEDED` |
+| PUT | `/api/contract-versions/{id}/travel-cap` | `{"travel_surcharge_cap": 250.5}` or `{"travel_surcharge_cap": null}` | US-05. Sets, changes or removes the cap of one version without touching its rates. The field is mandatory, `null` removes the cap. 422 for a negative value, more than 100000, more than two decimals or a missing field. 409 if the version is `ACTIVE` or `SUPERSEDED`. 403 for everybody except the Sourcing Manager. No audit entry if the value does not change |
 | POST | `/api/contract-versions/{id}/status` | `{"status": "IN_NEGOTIATION"}` or `{"status": "ACTIVE"}` | 409 if the move is not allowed (for example from `ACTIVE` back to `IN_NEGOTIATION`, or from `SUPERSEDED`). Activation supersedes the previous active version |
 | GET | `/api/framework-contracts/{id}/versions/compare?from_version=1&to_version=2` | | Rate by rate comparison by version number. Each row: `change` (`added`, `removed`, `changed`, `unchanged`), `from_rate`, `to_rate`, `delta` (to minus from). Also the travel cap of both versions |
 
@@ -185,6 +186,14 @@ Example version (`GET /api/contract-versions/{id}`):
 ```
 
 Every change (create, copy, rates saved, status change, activation and supersede) is written to the audit trail with entity `contract_version`.
+
+### Travel surcharge cap (US-05)
+
+- One cap per contract version (a single field of the version, so there can never be two). It applies to all roles and seniority levels and is returned as `travel_surcharge_cap` with every version, next to the rates.
+- **Unit: an amount in EUR, not a percentage** (proposal, the team must confirm). Allowed values: 0 to 100000 with at most two decimals. `null` means no cap. 0 is a real cap (no travel surcharge allowed).
+- Only while the version is `DRAFT` or `IN_NEGOTIATION`. The cap of an `ACTIVE` or `SUPERSEDED` version is read only.
+- A new version with `copy_previous: true` takes over the cap of the latest version.
+- Every change is in the audit trail, for example `version 1: travel cap none -> 250.5 EUR`.
 
 ## Maximum daily rates per role and level (US-04)
 
@@ -233,7 +242,7 @@ Example entry (`entity` `contract_version`, `entity_id` = version ID):
 {
   "id": 42,
   "created_at": "2026-11-26T09:14:03Z",
-  "actor": "Anna",
+  "actor": "Abbasi",
   "entity": "contract_version",
   "entity_id": "b7c1d2e3-0000-4000-8000-000000000001",
   "action": "STATUS",

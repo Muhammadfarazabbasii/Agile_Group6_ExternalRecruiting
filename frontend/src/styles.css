@@ -142,3 +142,8 @@ table.rate-grid th[scope="row"] { font-weight: 500; color: var(--text); }
   td.actions { white-space: normal; text-align: left; }
   td.actions button { margin: 4px 6px 0 0; }
 }
+
+/* US-05: travel surcharge cap box next to the rates */
+.cap-box { margin-top: 12px; padding: 12px 14px; border: 1px solid #e3e7ee; border-radius: 8px; background: #fafbfd; }
+.cap-box h4 { margin: 0 0 6px; font-size: 15px; }
+.cap-box p { margin: 4px 0; }

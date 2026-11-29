@@ -84,6 +84,15 @@ Group 7 gave us their API contract (`docs/group7/openapi.yaml`). Their IDs are t
 6. On an ACTIVE or SUPERSEDED version there is no "Edit rates" button. The banner says the rates are read only.
 7. Hiring Manager: the same grid, read only.
 
+## Try US-05 by hand
+
+1. Sourcing Manager, Suppliers tab: open a supplier, "Versions" on a framework contract, "Show rates" on a version.
+2. Below the rate grid is the box "Travel surcharge cap". It shows the cap in EUR, or "No cap set".
+3. On a DRAFT or IN_NEGOTIATION version click "Set travel cap" (or "Edit travel cap"), type an amount and click "Save cap". Leave the field empty and save to remove the cap.
+4. Type -5 or 12.345: the box shows the problem and does not save.
+5. On an ACTIVE or SUPERSEDED version there is no button. The box says the version is read only.
+6. Hiring Manager: the same box, read only.
+
 ## Try US-03 by hand
 
 1. Sourcing Manager, Suppliers tab: open a supplier, click "Versions" on a framework contract.
@@ -221,6 +230,32 @@ Decisions for the team to confirm (US-04):
 - The rate is a **maximum** (cap) per role and level, not an average. Group 5 asked for averages as a starting point; this must be agreed with them.
 - The grid saves all rates at once (the bulk endpoint), so a half-saved grid cannot happen. The single-rate endpoints exist for other groups and tests.
 - A deactivated role cannot keep a rate in a new save. The grid asks the user to clear its cells first.
+
+## US-05: acceptance criteria (travel surcharge cap per version)
+
+Internal story, no other group links to it.
+
+| Acceptance criterion | Where |
+|---|---|
+| Exactly one travel surcharge cap exists per contract version | One column `travel_surcharge_cap` on `contract_version` (`models.py`), so a second cap cannot exist. Setting it again replaces it. Tests: `test_setting_the_cap_again_replaces_it_there_is_only_one`, `test_each_version_has_its_own_cap` |
+| The cap applies to all roles and seniority levels | The cap belongs to the version, not to a rate (`ContractRate` has no cap). Test: `test_cap_belongs_to_the_version_not_to_a_role_and_rates_are_untouched` |
+| The cap is shown together with the daily rates on the version page | `TravelCapBox` under the rate grid in `components/ContractVersions.jsx`, and the "Travel cap" column of the version list |
+| The cap of an ACTIVE or SUPERSEDED version cannot be changed | `save_travel_cap` in `routers/versions.py` (409), the box has no button. Test: `test_cap_of_an_active_or_superseded_version_cannot_be_changed` |
+| The unit of the cap is agreed and documented | Amount in EUR (see decision below), in `schemas_versions.py` (`TRAVEL_CAP_UNIT`), the OpenAPI description, `API.md` and the box on the screen. **The team still has to confirm it** |
+
+Checklist of the story, and where it is done:
+1. Database model (one cap per version): `models.py`, `ContractVersion.travel_surcharge_cap`
+2. Create/update endpoint with validation: `PUT /api/contract-versions/{id}/travel-cap`, `TravelCapIn` in `schemas_versions.py`
+3. Show the cap on the version page: `TravelCapBox` in `components/ContractVersions.jsx`
+4. Block edits on locked versions: `rules.is_editable` in `save_travel_cap`
+5. Decide the unit: **proposal in the decisions below, to be confirmed by the team**
+6. Unit tests: `tests/test_travel_cap.py` (25 tests)
+7. Role permissions: `test_only_the_sourcing_manager_can_change_the_cap`, `test_everyone_can_read_the_cap`
+
+Decisions for the team to confirm (US-05):
+- **Unit: an amount in EUR**, not a percentage. The cap is a maximum in euros for travel costs per version. If the team prefers percent: change the label in the box, `TRAVEL_CAP_MAX` to 100 and the texts in `schemas_versions.py`, the tests and `API.md`.
+- The story names the "Contract Manager". As for US-03 and US-04, the Sourcing Manager changes the cap in our development login, because the Contract Manager role has no edit rights anywhere yet. Changing this is one line (`require_sourcing_manager`).
+- The cap is optional (a version can have none). The rate grid no longer contains the cap field: the cap has its own box and its own Save button. Saving the rates leaves the cap as it is.
 
 ## Decisions we made on our own (please confirm in the team)
 

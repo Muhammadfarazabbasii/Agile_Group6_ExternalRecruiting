@@ -2050,6 +2050,79 @@
         }
       }
     },
+    "/api/contract-versions/{version_id}/travel-cap": {
+      "put": {
+        "tags": [
+          "Contract versions and negotiation (US-03)"
+        ],
+        "summary": "Save Travel Cap",
+        "description": "US-05: sets, changes or removes (null) the travel surcharge cap of a version, without touching its rates.\nThere is exactly one cap per version and it applies to all roles and seniority levels.\nOnly while the version is DRAFT or IN_NEGOTIATION. The cap is an amount in EUR.",
+        "operationId": "save_travel_cap_api_contract_versions__version_id__travel_cap_put",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TravelCapIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contract-versions/{version_id}/status": {
       "post": {
         "tags": [
@@ -3181,7 +3254,8 @@
                 "type": "null"
               }
             ],
-            "title": "Travel Surcharge Cap"
+            "title": "Travel Surcharge Cap",
+            "description": "Travel surcharge cap of the version: the maximum travel cost surcharge in EUR (an amount, not a percentage). One cap per version, valid for all roles and seniority levels. null = no cap."
           },
           "rates": {
             "items": {
@@ -3196,7 +3270,7 @@
           "rates"
         ],
         "title": "RatesIn",
-        "description": "Replaces all rates of a version. A role and level can appear only once."
+        "description": "Replaces all rates of a version. A role and level can appear only once.\ntravel_surcharge_cap: if the field is left out the cap stays as it is, null removes it (US-05)."
       },
       "RoleCreate": {
         "properties": {
@@ -3368,6 +3442,30 @@
         ],
         "title": "SupplierOut"
       },
+      "TravelCapIn": {
+        "properties": {
+          "travel_surcharge_cap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Surcharge Cap",
+            "description": "Travel surcharge cap of the version: the maximum travel cost surcharge in EUR (an amount, not a percentage). One cap per version, valid for all roles and seniority levels. null = no cap."
+          }
+        },
+        "type": "object",
+        "required": [
+          "travel_surcharge_cap"
+        ],
+        "title": "TravelCapIn",
+        "description": "US-05: set, change or remove (null) the travel surcharge cap of one version. The field is mandatory,\nso a request without it is refused instead of silently removing the cap."
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -3479,7 +3577,8 @@
                 "type": "null"
               }
             ],
-            "title": "Travel Surcharge Cap"
+            "title": "Travel Surcharge Cap",
+            "description": "Travel surcharge cap of the version: the maximum travel cost surcharge in EUR (an amount, not a percentage). One cap per version, valid for all roles and seniority levels. null = no cap."
           },
           "editable": {
             "type": "boolean",

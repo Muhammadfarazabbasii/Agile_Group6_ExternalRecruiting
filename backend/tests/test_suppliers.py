@@ -310,7 +310,7 @@ def test_audit_trail_records_every_change(client):
         ("framework_contract", "CREATE"),
         ("supplier", "CREATE"),
     ]
-    assert all(e["actor"] == "Anna" for e in entries)
+    assert all(e["actor"] == "Abbasi" for e in entries)
     update = next(e for e in entries if e["action"] == "UPDATE")
     assert "valid_to" in update["detail"]
 
