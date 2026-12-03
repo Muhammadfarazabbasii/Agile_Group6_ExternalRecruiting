@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { setUser } from "./api.js";
 import Catalogue from "./pages/Catalogue.jsx";
+import Requests from "./pages/Requests.jsx";
 import Suppliers from "./pages/Suppliers.jsx";
 
 const USERS = {
   SOURCING_MANAGER: { name: "Abbasi", role: "SOURCING_MANAGER", label: "Sourcing Manager (can edit)" },
-  HIRING_MANAGER: { name: "Ben", role: "HIRING_MANAGER", label: "Hiring Manager (read only)" },
+  HIRING_MANAGER: { name: "Ben", role: "HIRING_MANAGER", label: "Hiring Manager (can create requests)" },
 };
 
 // One tab per feature. A new story adds a page file and one line here.
 const TABS = [
   { key: "catalogue", label: "Role catalogue", story: "US-01", Page: Catalogue },
   { key: "suppliers", label: "Suppliers and contracts", story: "US-02", Page: Suppliers },
+  { key: "requests", label: "Requests", story: "US-06", Page: Requests },
 ];
 
 function tabFromHash() {
@@ -40,7 +42,7 @@ export default function App() {
       <header>
         <div>
           <h1>External Recruiting</h1>
-          <p className="muted">Group 6 · Sprint 1</p>
+          <p className="muted">Group 6 · Sprint 2</p>
         </div>
         <label className="user-switch">
           Logged in as
@@ -68,7 +70,9 @@ export default function App() {
         ))}
       </nav>
 
-      {!canEdit && <div className="info">You can look at the data, but only a Sourcing Manager can change it.</div>}
+      {!canEdit && active.key !== "requests" && (
+        <div className="info">You can look at the data, but only a Sourcing Manager can change it.</div>
+      )}
 
       <Page userKey={userKey} canEdit={canEdit} />
     </div>

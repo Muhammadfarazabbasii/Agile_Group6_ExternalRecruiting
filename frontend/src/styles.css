@@ -147,3 +147,15 @@ table.rate-grid th[scope="row"] { font-weight: 500; color: var(--text); }
 .cap-box { margin-top: 12px; padding: 12px 14px; border: 1px solid #e3e7ee; border-radius: 8px; background: #fafbfd; }
 .cap-box h4 { margin: 0 0 6px; font-size: 15px; }
 .cap-box p { margin: 4px 0; }
+
+/* US-06: maximum daily rate box in the request form */
+.rate-box { margin: 12px 0 4px; padding: 12px 14px; border: 1px solid #c9d4f8; border-radius: 8px; background: #f5f8ff; }
+.rate-box h4 { margin: 0 0 6px; font-size: 15px; }
+.rate-box p { margin: 4px 0; }
+p.rate-box { border-style: dashed; background: #fbfbfc; border-color: var(--border); }
+.rate-box table { margin-top: 6px; }
+.st-approved { background: #e2f4e8; color: #17653a; border-color: #b7e0c4; }
+.st-sent { background: #e5ecfa; color: #1f4399; border-color: #c4d3f3; }
+.st-ordered { background: #e2f4e8; color: #17653a; border-color: #b7e0c4; }
+.st-rejected, .st-cancelled { background: #fdecea; color: #8a1f14; border-color: #f3b9b3; }
+.contract-form label.checkbox { flex-direction: row; align-items: center; padding-bottom: 8px; }

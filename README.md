@@ -1,10 +1,12 @@
 # Group 6: External Recruiting
 
-Sprint 1 so far:
+Done so far (Sprint 1 and 2):
 - US-01 Maintain Role Catalogue (role categories, roles, seniority levels)
 - US-02 Manage Suppliers and Framework Contracts, including taking over suppliers and contracts from Group 7 (Expert Supplier)
 - US-03 Negotiate Contract Versions (one version per negotiation round, price limits per role and level, one ACTIVE version, comparison)
 - US-04 Maximum daily rates per version, role and level (rate grid, single-rate CRUD, lookup, locking)
+- US-05 Travel surcharge cap per contract version (own endpoint and box on the version page)
+- US-06 Create External Expert Request (request form with the maximum daily rate, saved as DRAFT, intake for Groups 1 and 3)
 
 - Backend: Python, FastAPI, SQLAlchemy, SQLite (file `backend/group6.db`, created automatically)
 - Frontend: React + Vite
@@ -55,7 +57,7 @@ cd backend
 python -m pytest
 ```
 
-Expected: `174 passed` (16 for US-01, 29 for US-02, 30 for the Group 7 take-over, 49 for US-03, 6 for the audit change feed, 44 for US-04). The tests use a fake Group 7, no real connection is needed.
+Expected: `272 passed` (16 for US-01, 29 for US-02, 30 for the Group 7 take-over, 49 for US-03, 6 for the audit change feed, 44 for US-04, 25 for US-05, 67 for US-06, and a few for the cloud settings). The tests use a fake Group 7, no real connection is needed.
 
 ## Try US-02 by hand
 
@@ -83,6 +85,17 @@ Group 7 gave us their API contract (`docs/group7/openapi.yaml`). Their IDs are t
 5. Click "Discard changes" with unsaved edits: you are asked first.
 6. On an ACTIVE or SUPERSEDED version there is no "Edit rates" button. The banner says the rates are read only.
 7. Hiring Manager: the same grid, read only.
+
+## Try US-06 by hand
+
+1. Create some test data first (Sourcing Manager): a role category and a role in the "Role catalogue" tab. For the rate display also a supplier with an ACTIVE framework contract and an ACTIVE version that has a rate for this role and level (Suppliers tab, Versions, Show rates, Activate).
+2. Switch the user (top right) to **Hiring Manager**. Open the **Requests** tab.
+3. Choose role category, role and seniority level. The box "Maximum daily rate" appears: the rate of the active contract version for each supplier that can receive requests, and the lowest and highest.
+4. Enter start date, end date, volume (person-days) and the response deadline. Optional: team, required skills, on site.
+5. Type an end date before the start date, or a deadline after the start date, or a volume of 0: the form lists what is wrong and saves nothing.
+6. Click "Save request as draft". The request appears in the list with status DRAFT.
+7. Sourcing Manager: the form is replaced by a note, the list is read only.
+8. Intake for Group 1 and 3 (see `API.md`, section "Requests"): call `POST /api/requests` with `source` `GROUP3_CAPACITY_GAP` or `GROUP1_VACANCY` and a `sourceReference`. Send the same call twice: the second answer is the same request with status 200.
 
 ## Try US-05 by hand
 
@@ -146,6 +159,8 @@ backend/app/
   routers/group7.py       US-02 preview and take-over from Group 7
   routers/versions.py     US-03 endpoints: versions, bulk rates, status, comparison
   routers/rates.py        US-04 endpoints: single rate create, read, change, delete and the max-rate lookup
+  routers/requests.py     US-06 endpoints: create (also the intake for Groups 1 and 3), list, read, rate overview
+  schemas_requests.py     shapes for requests (camelCase names, as in the interface draft)
   group7_client.py        reads Group 7's REST API and maps their statuses to ours
   schemas_group7.py       shapes for the Group 7 endpoints
   schemas_versions.py     shapes for versions, rates (currency mandatory) and comparison
@@ -256,6 +271,37 @@ Decisions for the team to confirm (US-05):
 - **Unit: an amount in EUR**, not a percentage. The cap is a maximum in euros for travel costs per version. If the team prefers percent: change the label in the box, `TRAVEL_CAP_MAX` to 100 and the texts in `schemas_versions.py`, the tests and `API.md`.
 - The story names the "Contract Manager". As for US-03 and US-04, the Sourcing Manager changes the cap in our development login, because the Contract Manager role has no edit rights anywhere yet. Changing this is one line (`require_sourcing_manager`).
 - The cap is optional (a version can have none). The rate grid no longer contains the cap field: the cap has its own box and its own Save button. Saving the rates leaves the cap as it is.
+
+## US-06: acceptance criteria (create external expert request)
+
+Linked groups: Group 1 (unfilled vacancy, in), Group 3 (capacity gap, in), Group 5 (KPI event, out).
+
+| Acceptance criterion | Where |
+|---|---|
+| The Hiring Manager selects role category, role and seniority level from the catalogue | Three dropdowns in `pages/Requests.jsx`, filled from `GET /api/catalogue` (active entries only). The backend refuses an unknown or deactivated role with 404. Tests: `test_unknown_role_gives_404`, `test_deactivated_role_gives_404`, `test_level_must_be_one_of_the_catalogue` |
+| Mandatory: role, level, start date, end date, volume, response deadline | `RequestCreate` in `schemas_requests.py` and the form check in `Requests.jsx`. Tests: `test_mandatory_fields` (one case per field), `test_empty_values_are_refused` |
+| End date after start date, deadline before start date | `RequestCreate.rules`. Same day is refused in both cases. Tests: `test_end_date_must_be_after_start_date`, `test_deadline_must_be_before_start_date`, `test_rule_errors_say_what_is_wrong` |
+| After selecting role and level, the maximum daily rate of the active version is shown | `GET /api/rate-overview` and `RateBox` in `Requests.jsx`. Tests: the `test_overview_*` group (active version only, lowest and highest, not allowed, suppliers that cannot receive requests are left out) |
+| The request is saved with status DRAFT | `create_request` in `routers/requests.py`. Test: `test_request_is_saved_with_status_draft` |
+| Requests can also be created from a capacity gap (Group 3) or vacancy (Group 1) via API | The same `POST /api/requests` with `source` and `sourceReference`. Repeated calls return the first request (200). Tests: `test_group3_capacity_gap_is_created_with_its_reference`, `test_group1_vacancy_is_created_with_its_reference`, `test_same_source_and_reference_returns_the_existing_request`, `test_two_calls_at_the_same_time_create_only_one_request` |
+
+Checklist of the story, and where it is done:
+1. Database model for the request: `ExternalRequest` in `models.py` (table `external_request`, unique source + reference)
+2. `POST /api/requests` with validation: `routers/requests.py`, `schemas_requests.py`
+3. Request form with role, level and date fields: `pages/Requests.jsx`
+4. Show the maximum daily rate after role and level are chosen: `GET /api/rate-overview`, `RateBox`
+5. Save with status DRAFT: `create_request`
+6. Intake endpoint for Group 1 and Group 3: the same `POST /api/requests`, see `API.md`
+7. Role permissions: `test_only_a_hiring_manager_can_create_requests`, `test_everyone_can_read_requests`
+
+Decisions for the team to confirm (US-06):
+- **Which rate is shown?** A request is not linked to a supplier yet (the Sourcing Manager picks suppliers in US-07). So the form shows the rate of the ACTIVE version of every supplier that can receive requests, with the lowest and the highest. If the team wants one single number, say which (for example the highest, because it is the limit that holds for all suppliers).
+- **Who creates requests:** only the Hiring Manager (the story). Groups 1 and 3 call with the header `X-User-Role: HIRING_MANAGER` until the authentication between our services is agreed. The Sourcing Manager can read, and approves in US-07.
+- **Field names are camelCase** for requests (as in the interface draft sent to Groups 1, 3 and 7). The older endpoints stay snake_case. The request endpoints accept snake_case names too, the answers are camelCase.
+- **Volume is in person-days** (as proposed to Group 3). The optional `fte` is only informative.
+- **Past dates are accepted.** The story only asks for the order of the dates (deadline before start, start before end), not that they are in the future. If the team wants this, it is one more check in `RequestCreate.rules`.
+- **Group 5 (KPI event):** every created request is written to the audit trail (entity `request`, action `CREATE`), so Group 5 sees it through the change feed. A separate event (`RequestStatusChanged`) is part of US-07. The feed is open for the Sourcing Manager only, so Group 5 still needs a read account.
+- **Group 1 and 3 answers are still open.** The fields follow our draft (0.3.0-draft, now 0.4.0-draft in `openapi-draft-us06-us07.yaml`). If they ask for other names, only `schemas_requests.py` and the tests change.
 
 ## Decisions we made on our own (please confirm in the team)
 

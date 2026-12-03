@@ -1,16 +1,16 @@
-# Group 6 External Recruiting API (v0.1.0, Sprint 1)
+# Group 6 External Recruiting API (v0.2.0, Sprint 2)
 
-Machine-readable spec: `openapi.json` (OpenAPI 3.1, 40 operations). Base URL locally: `http://localhost:8000`. After deployment on render.com the address changes; it is configuration, not code.
+Machine-readable spec: `openapi.json` (OpenAPI 3.1, 45 operations). Base URL locally: `http://localhost:8000`. In the cloud (Azure) the address is different; it is configuration, not code.
 Live Swagger page while the backend runs: `http://localhost:8000/docs`.
-All bodies are JSON. Our responses and requests use snake_case (agreed with Group 7, who use our names as they are). Everything we send to Group 7 is camelCase. IDs are text. Suppliers and framework contract references may be Group 7 IDs such as `sup-01`, everything else is a UUID. Dates are `YYYY-MM-DD`. Seniority levels are codes: `JUNIOR`, `SENIOR`, `EXPERT`.
+All bodies are JSON. Our Sprint 1 endpoints (catalogue, suppliers, contracts, versions, rates) use snake_case (agreed with Group 7, who use our names as they are). The **request endpoints (US-06) use camelCase**, as in the interface draft sent to Groups 1, 3 and 7. They accept snake_case on input too. Everything we send to Group 7 is camelCase. IDs are text. Suppliers and framework contract references may be Group 7 IDs such as `sup-01`, everything else is a UUID. Dates are `YYYY-MM-DD`. Seniority levels are codes: `JUNIOR`, `SENIOR`, `EXPERT`.
 
-Implemented so far: US-01 role catalogue, US-02 suppliers and framework contracts (including take-over from Group 7), US-03 contract versions with rates and comparison.
-Interfaces for requests and events (US-06, US-07) are only a draft, see `openapi-draft-us06-us07.yaml`.
+Implemented so far: US-01 role catalogue, US-02 suppliers and framework contracts (including take-over from Group 7), US-03 contract versions with rates and comparison, US-04 maximum daily rates, US-05 travel surcharge cap, US-06 create external expert request (with intake for Groups 1 and 3).
+Approve, reject, send (US-07) and the events are still a draft, see `openapi-draft-us06-us07.yaml`.
 
 ## Who may call what
 
-Reading is open to everyone. Changing data needs the header `X-User-Role: SOURCING_MANAGER` (and `X-User-Name: <name>` for the audit trail).
-This is a development stand-in, real authentication follows. Wrong role gives `403`.
+Reading is open to everyone. Changing catalogue, suppliers, contracts, versions and rates needs the header `X-User-Role: SOURCING_MANAGER`. **Creating requests needs `X-User-Role: HIRING_MANAGER`** (also for the calls of Groups 1 and 3). `X-User-Name: <name>` goes into the audit trail.
+This is a development stand-in, real authentication follows (API key or token, still to be agreed with the groups). Wrong role gives `403`, an unknown role `401`.
 
 ## For other groups (read only)
 
@@ -36,6 +36,89 @@ Example `GET /api/catalogue`:
   ]
 }
 ```
+
+## Requests (US-06)
+
+A request asks for one external expert: role, level, period, volume and the day by which suppliers must answer. It is saved with status `DRAFT`. Approving and sending it to suppliers is US-07.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/requests` | Creates a request (Hiring Manager, Group 1, Group 3). `201` with the new request. If the same `source` + `sourceReference` was sent before, `200` with the **existing** request and nothing new is created. `404` if the role does not exist or is deactivated. `422` for a missing or wrong field. `403` for other roles |
+| GET | `/api/requests?status=DRAFT&source=GROUP3_CAPACITY_GAP` | All requests, newest first. Both filters are optional |
+| GET | `/api/requests/{requestId}` | One request with its current status. Groups 1 and 3 can poll this. `404` if unknown |
+| GET | `/api/rate-overview?role_id=...&seniority=SENIOR` | The maximum daily rate of the ACTIVE contract version for this role and level, per supplier that can receive requests, with `lowest` and `highest`. Suppliers without a rate for it are listed in `not_allowed` with the reason. Used by the request form |
+
+Fields of `POST /api/requests` (camelCase):
+
+| Field | Mandatory | Rule |
+|---|---|---|
+| `source` | no (default `MANUAL`) | `MANUAL`, `GROUP1_VACANCY` or `GROUP3_CAPACITY_GAP` |
+| `sourceReference` | yes, unless `MANUAL` | Vacancy ID (Group 1) or capacity-gap ID (Group 3), up to 100 characters. Source + reference is accepted only once |
+| `roleId` | yes | A `roleId` from `GET /api/catalogue` (active role) |
+| `seniorityLevel` | yes | `JUNIOR`, `SENIOR` or `EXPERT` |
+| `startDate`, `endDate` | yes | `YYYY-MM-DD`. `endDate` must be after `startDate` (the same day is refused) |
+| `volumePersonDays` | yes | Above 0, up to 100000. Total working days needed |
+| `responseDeadline` | yes | `YYYY-MM-DD`, must be before `startDate` (the same day is refused) |
+| `fte` | no | Above 0, up to 1. Only informative |
+| `team`, `hiringManager` | no | Up to 100 characters |
+| `requiredSkills` | no | List of texts (up to 30, each up to 50 characters). Duplicates are removed |
+| `departmentId` | no | Up to 64 characters (common ID with Groups 5 and 7, for example `dep-it-04`) |
+| `onsite` | no (default `false`) | Work on site |
+
+Example for Group 3 (capacity gap):
+
+```
+POST /api/requests
+X-User-Role: HIRING_MANAGER
+X-User-Name: group3-intake
+Content-Type: application/json
+
+{
+  "source": "GROUP3_CAPACITY_GAP",
+  "sourceReference": "gap-2027-0042",
+  "roleId": "7c1e5b0a-3f4d-4c52-9e0a-1d2b3c4d5e6f",
+  "seniorityLevel": "SENIOR",
+  "startDate": "2027-03-01",
+  "endDate": "2027-08-31",
+  "volumePersonDays": 120,
+  "team": "Payments",
+  "responseDeadline": "2027-02-10"
+}
+```
+
+Answer (`201`; the same call again gives `200` and the same `requestId`):
+
+```json
+{
+  "requestId": "0d6f1c52-8c47-4a3e-9f0b-2f3a8e5b7c11",
+  "status": "DRAFT",
+  "source": "GROUP3_CAPACITY_GAP",
+  "sourceReference": "gap-2027-0042",
+  "roleId": "7c1e5b0a-3f4d-4c52-9e0a-1d2b3c4d5e6f",
+  "roleName": "Backend Developer",
+  "categoryName": "Development",
+  "seniorityLevel": "SENIOR",
+  "startDate": "2027-03-01",
+  "endDate": "2027-08-31",
+  "volumePersonDays": 120.0,
+  "responseDeadline": "2027-02-10",
+  "fte": null,
+  "team": "Payments",
+  "hiringManager": null,
+  "requiredSkills": [],
+  "departmentId": null,
+  "onsite": false,
+  "contractId": null,
+  "rejectionReason": null,
+  "createdBy": "group3-intake",
+  "createdAt": "2026-12-03T09:14:03Z",
+  "updatedAt": "2026-12-03T09:14:03Z"
+}
+```
+
+Status values: `DRAFT` (created), `APPROVED`, `REJECTED`, `SENT`, `ORDERED`, `CANCELLED`. Only `DRAFT` is set in US-06, the others follow in US-07 and later. Mapping for Group 1: DRAFT and APPROVED = RECEIVED, SENT = SOURCING, ORDERED = FILLED.
+Every created request is written to the audit trail (entity `request`, action `CREATE`). A repeated intake call writes nothing.
+Error format as everywhere: `{"detail": "..."}`. For `422` the detail is a list with one entry per wrong field.
 
 ## Role catalogue (US-01)
 

@@ -2,7 +2,7 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -156,4 +156,42 @@ class ContractRate(Base):
     currency: Mapped[str] = mapped_column(String(3))
 
     version: Mapped[ContractVersion] = relationship(back_populates="rates")
+    role: Mapped[Role] = relationship()
+
+
+class ExternalRequest(Base):
+    """US-06: a request for an external expert (role, level, period, volume, deadline). Created as DRAFT.
+
+    `source` says where it came from: MANUAL (our Hiring Manager), GROUP1_VACANCY or GROUP3_CAPACITY_GAP (intake by API).
+    For the two group sources `source_reference` is the vacancy ID or capacity-gap ID. The same source and reference can
+    exist only once (the database enforces it), so a repeated call from Group 1 or 3 never creates a second request.
+    MANUAL requests have no reference (NULL), and NULLs do not collide in the unique constraint.
+    The status moves on in US-07 (APPROVED, REJECTED, SENT) and US-10 (ORDERED).
+    """
+
+    __tablename__ = "external_request"
+    __table_args__ = (UniqueConstraint("source", "source_reference"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source: Mapped[str] = mapped_column(String(30), default="MANUAL")
+    source_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    role_id: Mapped[str] = mapped_column(ForeignKey("role.id"))
+    seniority_code: Mapped[str] = mapped_column(ForeignKey("seniority_level.code"))
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    volume_person_days: Mapped[float] = mapped_column(Numeric(10, 2, asdecimal=False))
+    fte: Mapped[float | None] = mapped_column(Numeric(4, 2, asdecimal=False), nullable=True)
+    team: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    hiring_manager: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    required_skills: Mapped[list] = mapped_column(JSON, default=list)
+    department_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    onsite: Mapped[bool] = mapped_column(Boolean, default=False)
+    response_deadline: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20), default="DRAFT")
+    contract_id: Mapped[str | None] = mapped_column(String(100), nullable=True)  # set when sent (US-07)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)  # set when rejected (US-07)
+    created_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
     role: Mapped[Role] = relationship()

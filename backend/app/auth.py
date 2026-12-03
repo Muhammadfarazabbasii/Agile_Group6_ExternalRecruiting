@@ -31,3 +31,11 @@ def require_sourcing_manager(user: User = Depends(current_user)) -> User:
     if user.role != SOURCING_MANAGER:
         raise HTTPException(status_code=403, detail="Only a Sourcing Manager can change the role catalogue")
     return user
+
+
+def require_hiring_manager(user: User = Depends(current_user)) -> User:
+    """US-06: requests are created by the Hiring Manager. Groups 1 and 3 send theirs with this role until the
+    authentication between our services is agreed."""
+    if user.role != "HIRING_MANAGER":
+        raise HTTPException(status_code=403, detail="Only a Hiring Manager can create requests")
+    return user

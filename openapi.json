@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Group 6 External Recruiting API",
-    "description": "Sprint 1: role catalogue (US-01), suppliers and framework contracts incl. take-over from Group 7 (US-02), contract versions with rates and comparison (US-03), maximum daily rates per role and level (US-04).",
-    "version": "0.1.0"
+    "description": "Sprint 1 and 2: role catalogue (US-01), suppliers and framework contracts incl. take-over from Group 7 (US-02), contract versions with rates and comparison (US-03), maximum daily rates per role and level (US-04), travel surcharge cap per version (US-05), external expert requests (US-06).",
+    "version": "0.2.0"
   },
   "paths": {
     "/api/seniority-levels": {
@@ -2432,6 +2432,256 @@
         }
       }
     },
+    "/api/requests": {
+      "post": {
+        "tags": [
+          "Requests (US-06)"
+        ],
+        "summary": "Create Request",
+        "description": "Creates a request with status DRAFT. Used by the Hiring Manager screen and by the intake of Group 1\n(source GROUP1_VACANCY) and Group 3 (source GROUP3_CAPACITY_GAP).\n\nThe same source and sourceReference is accepted once. A second call returns the existing request with status 200\nand creates nothing. 404 if the role does not exist or is deactivated, 422 for a missing field or a broken rule\n(endDate after startDate, responseDeadline before startDate).",
+        "operationId": "create_request_api_requests_post",
+        "parameters": [
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Requests (US-06)"
+        ],
+        "summary": "List Requests",
+        "description": "All requests, newest first. Filter by status or source.",
+        "operationId": "list_requests_api_requests_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DRAFT",
+                    "APPROVED",
+                    "REJECTED",
+                    "SENT",
+                    "ORDERED",
+                    "CANCELLED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "MANUAL",
+                    "GROUP1_VACANCY",
+                    "GROUP3_CAPACITY_GAP"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequestOut"
+                  },
+                  "title": "Response List Requests Api Requests Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/requests/{request_id}": {
+      "get": {
+        "tags": [
+          "Requests (US-06)"
+        ],
+        "summary": "Get Request",
+        "description": "One request with its current status. Groups 1 and 3 can poll this.",
+        "operationId": "get_request_api_requests__request_id__get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rate-overview": {
+      "get": {
+        "tags": [
+          "Requests (US-06)",
+          "Requests (US-06)"
+        ],
+        "summary": "Rate Overview",
+        "description": "The maximum daily rate of the ACTIVE contract version for a role and level, per supplier that can receive requests\n(active supplier with a framework contract valid today). The request form shows this after the role and level are chosen.\nA request is not linked to one supplier yet (the Sourcing Manager picks them in US-07), so the overview lists all.",
+        "operationId": "rate_overview_api_rate_overview_get",
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Role ID from GET /api/catalogue",
+              "title": "Role Id"
+            },
+            "description": "Role ID from GET /api/catalogue"
+          },
+          {
+            "name": "seniority",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "JUNIOR",
+                "SENIOR",
+                "EXPERT"
+              ],
+              "type": "string",
+              "description": "JUNIOR, SENIOR or EXPERT",
+              "title": "Seniority"
+            },
+            "description": "JUNIOR, SENIOR or EXPERT"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateOverviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -3209,6 +3459,75 @@
         ],
         "title": "RateOut"
       },
+      "RateOverviewOut": {
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "title": "Role Id"
+          },
+          "seniority": {
+            "type": "string",
+            "enum": [
+              "JUNIOR",
+              "SENIOR",
+              "EXPERT"
+            ],
+            "title": "Seniority"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest"
+          },
+          "highest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/SupplierRateOut"
+            },
+            "type": "array",
+            "title": "Rates"
+          },
+          "not_allowed": {
+            "items": {
+              "$ref": "#/components/schemas/SupplierNoRateOut"
+            },
+            "type": "array",
+            "title": "Not Allowed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_id",
+          "seniority",
+          "currency",
+          "lowest",
+          "highest",
+          "rates",
+          "not_allowed"
+        ],
+        "title": "RateOverviewOut",
+        "description": "The maximum daily rate of the ACTIVE contract version for one role and level, per supplier that can receive requests.\n`lowest` and `highest` are over the suppliers that have a rate. null if no supplier has one."
+      },
       "RateUpdate": {
         "properties": {
           "max_daily_rate": {
@@ -3271,6 +3590,344 @@
         ],
         "title": "RatesIn",
         "description": "Replaces all rates of a version. A role and level can appear only once.\ntravel_surcharge_cap: if the field is left out the cap stays as it is, null removes it (US-05)."
+      },
+      "RequestCreate": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "GROUP1_VACANCY",
+              "GROUP3_CAPACITY_GAP"
+            ],
+            "title": "Source",
+            "default": "MANUAL"
+          },
+          "sourceReference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcereference",
+            "description": "vacancyId (Group 1) or capacity-gap ID (Group 3). Mandatory unless the source is MANUAL."
+          },
+          "roleId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Roleid",
+            "description": "Role ID from GET /api/catalogue"
+          },
+          "seniorityLevel": {
+            "type": "string",
+            "enum": [
+              "JUNIOR",
+              "SENIOR",
+              "EXPERT"
+            ],
+            "title": "Senioritylevel"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Startdate"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Enddate"
+          },
+          "volumePersonDays": {
+            "type": "number",
+            "maximum": 100000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Volumepersondays",
+            "description": "Total working days needed (person-days)"
+          },
+          "responseDeadline": {
+            "type": "string",
+            "format": "date",
+            "title": "Responsedeadline",
+            "description": "Last day for suppliers to send offers. Must be before startDate."
+          },
+          "fte": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fte",
+            "description": "Optional. Share of a full-time position, e.g. 0.5"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          },
+          "hiringManager": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hiringmanager"
+          },
+          "requiredSkills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Requiredskills"
+          },
+          "departmentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departmentid"
+          },
+          "onsite": {
+            "type": "boolean",
+            "title": "Onsite",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "roleId",
+          "seniorityLevel",
+          "startDate",
+          "endDate",
+          "volumePersonDays",
+          "responseDeadline"
+        ],
+        "title": "RequestCreate",
+        "description": "What the Hiring Manager screen, Group 1 (vacancy) and Group 3 (capacity gap) send."
+      },
+      "RequestOut": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "APPROVED",
+              "REJECTED",
+              "SENT",
+              "ORDERED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "GROUP1_VACANCY",
+              "GROUP3_CAPACITY_GAP"
+            ],
+            "title": "Source"
+          },
+          "sourceReference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcereference"
+          },
+          "roleId": {
+            "type": "string",
+            "title": "Roleid"
+          },
+          "roleName": {
+            "type": "string",
+            "title": "Rolename"
+          },
+          "categoryName": {
+            "type": "string",
+            "title": "Categoryname"
+          },
+          "seniorityLevel": {
+            "type": "string",
+            "enum": [
+              "JUNIOR",
+              "SENIOR",
+              "EXPERT"
+            ],
+            "title": "Senioritylevel"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Startdate"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Enddate"
+          },
+          "volumePersonDays": {
+            "type": "number",
+            "title": "Volumepersondays"
+          },
+          "responseDeadline": {
+            "type": "string",
+            "format": "date",
+            "title": "Responsedeadline"
+          },
+          "fte": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fte"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          },
+          "hiringManager": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hiringmanager"
+          },
+          "requiredSkills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Requiredskills"
+          },
+          "departmentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departmentid"
+          },
+          "onsite": {
+            "type": "boolean",
+            "title": "Onsite"
+          },
+          "contractId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contractid"
+          },
+          "rejectionReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectionreason"
+          },
+          "createdBy": {
+            "type": "string",
+            "title": "Createdby"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "status",
+          "source",
+          "sourceReference",
+          "roleId",
+          "roleName",
+          "categoryName",
+          "seniorityLevel",
+          "startDate",
+          "endDate",
+          "volumePersonDays",
+          "responseDeadline",
+          "fte",
+          "team",
+          "hiringManager",
+          "requiredSkills",
+          "departmentId",
+          "onsite",
+          "contractId",
+          "rejectionReason",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "RequestOut"
       },
       "RoleCreate": {
         "properties": {
@@ -3383,6 +4040,29 @@
         "title": "SupplierCreate",
         "description": "supplier_id is optional. Send it only if Group 7 already has an ID for this supplier (for example sup-01)."
       },
+      "SupplierNoRateOut": {
+        "properties": {
+          "supplier_id": {
+            "type": "string",
+            "title": "Supplier Id"
+          },
+          "supplier_name": {
+            "type": "string",
+            "title": "Supplier Name"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supplier_id",
+          "supplier_name",
+          "reason"
+        ],
+        "title": "SupplierNoRateOut"
+      },
       "SupplierOut": {
         "properties": {
           "id": {
@@ -3441,6 +4121,44 @@
           "contracts"
         ],
         "title": "SupplierOut"
+      },
+      "SupplierRateOut": {
+        "properties": {
+          "supplier_id": {
+            "type": "string",
+            "title": "Supplier Id"
+          },
+          "supplier_name": {
+            "type": "string",
+            "title": "Supplier Name"
+          },
+          "contract_reference": {
+            "type": "string",
+            "title": "Contract Reference"
+          },
+          "version_number": {
+            "type": "integer",
+            "title": "Version Number"
+          },
+          "max_daily_rate": {
+            "type": "number",
+            "title": "Max Daily Rate"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supplier_id",
+          "supplier_name",
+          "contract_reference",
+          "version_number",
+          "max_daily_rate",
+          "currency"
+        ],
+        "title": "SupplierRateOut"
       },
       "TravelCapIn": {
         "properties": {

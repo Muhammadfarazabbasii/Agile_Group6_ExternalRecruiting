@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .database import Base, engine
-from .routers import catalogue, group7, rates, suppliers, versions
+from .routers import catalogue, group7, rates, requests, suppliers, versions
 from .seed import seed
 
 
@@ -21,10 +21,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Group 6 External Recruiting API",
-    version="0.1.0",
+    version="0.2.0",
     description=(
-        "Sprint 1: role catalogue (US-01), suppliers and framework contracts incl. take-over from Group 7 (US-02), "
-        "contract versions with rates and comparison (US-03), maximum daily rates per role and level (US-04)."
+        "Sprint 1 and 2: role catalogue (US-01), suppliers and framework contracts incl. take-over from Group 7 (US-02), "
+        "contract versions with rates and comparison (US-03), maximum daily rates per role and level (US-04), "
+        "travel surcharge cap per version (US-05), external expert requests (US-06)."
     ),
     lifespan=lifespan,
 )
@@ -46,6 +47,7 @@ app.include_router(suppliers.router)
 app.include_router(group7.router)
 app.include_router(versions.router)
 app.include_router(rates.router)
+app.include_router(requests.router)
 
 
 @app.get("/health", tags=["Operations"])
