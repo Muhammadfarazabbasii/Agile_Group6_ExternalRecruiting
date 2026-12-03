@@ -11,10 +11,10 @@ The platform choice is a team decision. Button names in the portals change from 
 | `ALLOWED_ORIGINS` | backend | Address(es) of the frontend, separated by commas, no `/` at the end. Without it the browser blocks the calls |
 | `GROUP7_BASE_URL` | backend | Address of Group 7's API, for example `https://their-host/api/v1` |
 | `PORT` | backend | Set by the platform. The Docker image uses it |
-| `VITE_API_BASE_URL` | frontend, **at build time** | Address of our backend, for example `https://g6-api.azurewebsites.net`. Empty = same address (local dev proxy) |
+| `VITE_API_BASE_URL` | frontend, **at build time** | Address of our backend if the frontend is hosted separately. **Empty = same address** (local dev proxy, and the Azure setup above where the backend serves the frontend) |
 
 Files: `backend/Dockerfile`, `backend/requirements-cloud.txt` (adds the PostgreSQL driver, only for the cloud), `.github/workflows/ci.yml` (tests and build on every push).
-Checked by the assistant: 179 tests pass, the app starts and works against a real PostgreSQL 16 (UTF8 database), CORS allows only the configured origin, the frontend build contains the backend address. **Not checked:** the Docker build (no Docker daemon was available) and the Azure and Render pages themselves.
+Checked: 272 tests pass, the app starts and works against a real PostgreSQL 16 (UTF8 database), and the Azure path above was run by the team in Sprint 2. **Not checked:** the Docker build (no Docker daemon was available) and the Render path.
 
 ## Before you start
 
@@ -22,23 +22,33 @@ Checked by the assistant: 179 tests pass, the app starts and works against a rea
 2. Decide who owns the Azure subscription. That person gives the other three access (Access control (IAM), role Contributor).
 3. Write passwords only into the platform's settings or GitHub Secrets, never into code or chat.
 
-## A. Azure (main path)
+## A. Azure (main path, as it was done in Sprint 2)
 
-1. **Resource group.** In the Azure portal create a resource group, for example `g6-external-recruiting`, in one region close to you (for example Germany West Central). Put everything into it. Deleting it later removes everything.
-2. **Budget alert.** Cost Management, create a budget with an alert, so the student credit cannot run out unnoticed.
-3. **PostgreSQL.** Create "Azure Database for PostgreSQL flexible server", choose the free-offer size (Burstable B1ms) if the portal shows it. Set an admin user and a strong password. Under networking allow access from Azure services. Create a database `group6`.
-   Your address looks like: `postgresql://ADMIN:PASSWORD@SERVER.postgres.database.azure.com:5432/group6?sslmode=require`
-4. **Backend (App Service).** Create a Web App: runtime Python 3.12, Linux. A free plan can be used for tests. Check its daily limit before a demo, or use a small paid plan from the student credit.
-   - Settings, Environment variables: `DATABASE_URL`, `ALLOWED_ORIGINS` (fill in after step 6), `GROUP7_BASE_URL`.
-   - Settings, Configuration, Startup command:
+What runs: **one App Service** (Python 3.12, Linux, Basic B1) that serves the API **and** the built React app on one address, plus **Azure Database for PostgreSQL flexible server** (Burstable B1ms). Static Web Apps was tried and is not possible with the student subscription (its regions are not allowed, see the notes at the end).
+
+1. **Resource group**, for example `RG-ExternalRecruitingGroup6`. The student subscription only allows these regions: **Norway East, UAE North, Sweden Central, Switzerland North, France Central** (policy "Allowed resource deployment regions"). We used Norway East for everything.
+2. **Budget alert** (Cost Management, Budgets) so the credit cannot run out unnoticed.
+3. **PostgreSQL.** Create "Azure Database for PostgreSQL flexible server": Development/Test, Burstable B1ms, authentication "PostgreSQL authentication only", admin user and a password with only letters, numbers and `_ - !`. Networking: tick "Allow public access from any Azure service". Then create a database `group6`.
+   Your address: `postgresql://ADMIN:PASSWORD@SERVER.postgres.database.azure.com:5432/group6?sslmode=require`
+4. **App Service** (Web App): Publish "Code", runtime Python 3.12, Linux, **same region as the database**, plan Basic B1 (the free plan was not offered in Norway East). On the Deployment tab set "Basic authentication" to **Enable**.
+   - Settings, Environment variables, App settings: `DATABASE_URL` (address from step 3), `ALLOWED_ORIGINS` (`http://localhost:5173` is enough, the frontend has the same address as the API), `WEBSITES_PORT` = `8000`, later `GROUP7_BASE_URL`. Click Apply and Confirm.
+   - Settings, Configuration, Stack settings, Startup command:
      `pip install -r requirements-cloud.txt && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000`
-   - If the app does not answer, set the app setting `WEBSITES_PORT` to `8000`.
-5. **Deploy the backend.** In the Web App download the "publish profile" and save its content as GitHub secret `AZURE_WEBAPP_PUBLISH_PROFILE`. Also create the repository variable `AZURE_WEBAPP_NAME`. Then run the workflow "Deploy backend to Azure" (Actions tab, Run workflow). It uploads the `backend` folder.
-   Check `https://YOUR-APP.azurewebsites.net/health` (answer `{"status":"ok"}`) and `/docs`.
-6. **Frontend (Static Web Apps).** Create a Static Web App, connect your GitHub repository, app location `frontend`, output location `dist`. Azure adds a workflow file to the repository. In that file, in the build step, add the environment variable `VITE_API_BASE_URL` with the address of your backend from step 5. Push, wait for the green run, open the address Azure shows.
-7. **Allow the frontend.** Go back to the Web App and set `ALLOWED_ORIGINS` to the address of the Static Web App, then restart the Web App.
-8. **Test.** Open the frontend, create a category and a role, add a supplier, add a version and rates. Open `/docs` of the backend.
-9. **Give Group 7 the backend address** and ask them for theirs. Put theirs into `GROUP7_BASE_URL`. Then run the first real take-over: Suppliers tab, "Take over suppliers from Group 7".
+   - Settings, Configuration, General settings: "SCM Basic Auth Publishing Credentials" must be On.
+   - If the app is restarted by Azure before it is up, add the app setting `WEBSITES_CONTAINER_START_TIME_LIMIT` = `600`.
+5. **GitHub secrets.** In the App Service Overview click "Download publish profile". Open the file in a text editor and copy everything into the GitHub secret `AZURE_WEBAPP_PUBLISH_PROFILE` (repository Settings, Secrets and variables, Actions). Create the repository variable `AZURE_WEBAPP_NAME` with the name of the App Service. Delete the downloaded file afterwards.
+6. **Deploy.** Merge your branch into `main`, then GitHub, Actions, "Deploy backend to Azure", Run workflow. The workflow builds the React app, copies it into `backend/static` and uploads the `backend` folder. The first start takes 3 to 5 minutes (packages are installed at start).
+   The address is on the App Service Overview page ("Default domain", it contains a random part). Check `/health` (`{"status":"ok"}`), `/docs` and the start page `/`.
+7. **Group 7.** Ask Group 7 for their API address and set it as `GROUP7_BASE_URL`. Then run the first real take-over (Suppliers tab, "Take over suppliers from Group 7").
+
+### After every new story (update the cloud)
+
+1. Work in your own branch, run `python -m pytest -q` in `backend` and `npm run build` in `frontend`.
+2. Push the branch, open a pull request, wait for the green CI, merge into `main`.
+3. Actions, "Deploy backend to Azure", Run workflow (branch `main`). Wait for the green tick, then 2 to 4 minutes for the restart.
+4. Open the address with Ctrl+F5 and check the new screen.
+5. **New tables** (a new story) are created automatically when the app starts. **A new column in an existing table is not.** In that case drop the affected table in the cloud database by hand, or tell the team before you deploy.
+6. If something fails: App Service, Monitoring, Log stream shows the start-up messages.
 
 ## B. Render (optional quick test)
 
@@ -53,7 +63,10 @@ Render's free plan is good for a first try, not for a long demo: a free web serv
 
 - **There is no real login yet.** The role is sent in the header `X-User-Role`, and anyone who knows the address can send `SOURCING_MANAGER`. Use test data only until the authentication concept (also asked by Group 7) is done.
 - Tables are created at start and there are no migrations. After a model change on a database that already has tables, the affected tables must be dropped by hand.
-- The Azure free web plan has a daily time limit, and the free Render database expires. Plan the demo date.
+- The App Service costs about 13 USD a month (Basic B1) from the student credit. Delete the resource group when the project is over. The free Render database expires after 30 days.
+- Azure Static Web Apps is not usable with the student policy (its regions are not on the allowed list), so the backend serves the built frontend (`backend/static`, copied by the deploy workflow).
+- The cloud address is public. Do not give it to other groups before a login or an API key exists, because anyone with the address can change data.
+- Never write the database password or the publish profile into chats or the repository. If it was shown somewhere, reset the password in Azure and update `DATABASE_URL`.
 - SQLite must not be used in the cloud, because its file is lost when the app restarts.
 
 ## For the report (cloud chapter)

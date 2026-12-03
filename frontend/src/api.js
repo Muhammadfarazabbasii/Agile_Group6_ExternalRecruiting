@@ -51,6 +51,13 @@ export const api = {
   deactivateRole: (id) => post(`/api/roles/${id}/deactivate`),
   activateRole: (id) => post(`/api/roles/${id}/activate`),
 
+  // US-06 external expert requests (camelCase field names, as in the interface draft for Groups 1, 3 and 7)
+  catalogue: () => request("/api/catalogue"),
+  requests: () => request("/api/requests"),
+  createRequest: (body) => post("/api/requests", body),
+  rateOverview: (roleId, seniority) =>
+    request(`/api/rate-overview?role_id=${encodeURIComponent(roleId)}&seniority=${encodeURIComponent(seniority)}`),
+
   // US-02 suppliers and framework contracts
   suppliers: () => request("/api/suppliers"),
   createSupplier: (name, supplier_id) => post("/api/suppliers", supplier_id ? { name, supplier_id } : { name }),
