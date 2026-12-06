@@ -1,0 +1,28 @@
+# Builds the React app, puts it into backend/static and uploads the backend folder to the Azure App Service.
+# One address then serves the web pages and the API. Started by hand (Actions tab, Run workflow).
+# Needs: secret AZURE_WEBAPP_PUBLISH_PROFILE and repository variable AZURE_WEBAPP_NAME. See DEPLOY.md.
+name: Deploy backend to Azure
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build frontend (API calls go to the same address)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Put the built frontend into backend/static
+        run: |
+          rm -rf backend/static
+          cp -r frontend/dist backend/static
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: backend

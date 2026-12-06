@@ -1,0 +1,353 @@
+# Group 6 External Recruiting API (v0.2.0, Sprint 2)
+
+Machine-readable spec: `openapi.json` (OpenAPI 3.1, 45 operations). Base URL locally: `http://localhost:8000`. In the cloud (Azure) the address is different; it is configuration, not code.
+Live Swagger page while the backend runs: `http://localhost:8000/docs`.
+All bodies are JSON. Our Sprint 1 endpoints (catalogue, suppliers, contracts, versions, rates) use snake_case (agreed with Group 7, who use our names as they are). The **request endpoints (US-06) use camelCase**, as in the interface draft sent to Groups 1, 3 and 7. They accept snake_case on input too. Everything we send to Group 7 is camelCase. IDs are text. Suppliers and framework contract references may be Group 7 IDs such as `sup-01`, everything else is a UUID. Dates are `YYYY-MM-DD`. Seniority levels are codes: `JUNIOR`, `SENIOR`, `EXPERT`.
+
+Implemented so far: US-01 role catalogue, US-02 suppliers and framework contracts (including take-over from Group 7), US-03 contract versions with rates and comparison, US-04 maximum daily rates, US-05 travel surcharge cap, US-06 create external expert request (with intake for Groups 1 and 3).
+Approve, reject, send (US-07) and the events are still a draft, see `openapi-draft-us06-us07.yaml`.
+
+## Who may call what
+
+Reading is open to everyone. Changing catalogue, suppliers, contracts, versions and rates needs the header `X-User-Role: SOURCING_MANAGER`. **Creating requests needs `X-User-Role: HIRING_MANAGER`** (also for the calls of Groups 1 and 3). `X-User-Name: <name>` goes into the audit trail.
+This is a development stand-in, real authentication follows (API key or token, still to be agreed with the groups). Wrong role gives `403`, an unknown role `401`.
+
+## For other groups (read only)
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/catalogue` | Active role categories with their active roles (`id`, `name`) plus the seniority levels. Use these IDs as `roleId` and `seniorityLevel`. |
+| GET | `/api/seniority-levels` | `[{code, label}]` in order JUNIOR, SENIOR, EXPERT |
+| GET | `/api/suppliers?selectable=true` | Suppliers that can receive requests today (see rule below), each with its `id` = supplierId |
+| GET | `/health` | `{"status": "ok"}` |
+
+Example `GET /api/catalogue`:
+
+```json
+{
+  "categories": [
+    { "id": "d37aab43-bb8c-4791-b386-f36d0478cea1", "name": "Development",
+      "roles": [ { "id": "7c1e...", "name": "Java Developer" } ] }
+  ],
+  "seniority_levels": [
+    { "code": "JUNIOR", "label": "Junior" },
+    { "code": "SENIOR", "label": "Senior" },
+    { "code": "EXPERT", "label": "Expert" }
+  ]
+}
+```
+
+## Requests (US-06)
+
+A request asks for one external expert: role, level, period, volume and the day by which suppliers must answer. It is saved with status `DRAFT`. Approving and sending it to suppliers is US-07.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/requests` | Creates a request (Hiring Manager, Group 1, Group 3). `201` with the new request. If the same `source` + `sourceReference` was sent before, `200` with the **existing** request and nothing new is created. `404` if the role does not exist or is deactivated. `422` for a missing or wrong field. `403` for other roles |
+| GET | `/api/requests?status=DRAFT&source=GROUP3_CAPACITY_GAP` | All requests, newest first. Both filters are optional |
+| GET | `/api/requests/{requestId}` | One request with its current status. Groups 1 and 3 can poll this. `404` if unknown |
+| GET | `/api/rate-overview?role_id=...&seniority=SENIOR` | The maximum daily rate of the ACTIVE contract version for this role and level, per supplier that can receive requests, with `lowest` and `highest`. Suppliers without a rate for it are listed in `not_allowed` with the reason. Used by the request form |
+
+Fields of `POST /api/requests` (camelCase):
+
+| Field | Mandatory | Rule |
+|---|---|---|
+| `source` | no (default `MANUAL`) | `MANUAL`, `GROUP1_VACANCY` or `GROUP3_CAPACITY_GAP` |
+| `sourceReference` | yes, unless `MANUAL` | Vacancy ID (Group 1) or capacity-gap ID (Group 3), up to 100 characters. Source + reference is accepted only once |
+| `roleId` | yes | A `roleId` from `GET /api/catalogue` (active role) |
+| `seniorityLevel` | yes | `JUNIOR`, `SENIOR` or `EXPERT` |
+| `startDate`, `endDate` | yes | `YYYY-MM-DD`. `endDate` must be after `startDate` (the same day is refused) |
+| `volumePersonDays` | yes | Above 0, up to 100000. Total working days needed |
+| `responseDeadline` | yes | `YYYY-MM-DD`, must be before `startDate` (the same day is refused) |
+| `fte` | no | Above 0, up to 1. Only informative |
+| `team`, `hiringManager` | no | Up to 100 characters |
+| `requiredSkills` | no | List of texts (up to 30, each up to 50 characters). Duplicates are removed |
+| `departmentId` | no | Up to 64 characters (common ID with Groups 5 and 7, for example `dep-it-04`) |
+| `onsite` | no (default `false`) | Work on site |
+
+Example for Group 3 (capacity gap):
+
+```
+POST /api/requests
+X-User-Role: HIRING_MANAGER
+X-User-Name: group3-intake
+Content-Type: application/json
+
+{
+  "source": "GROUP3_CAPACITY_GAP",
+  "sourceReference": "gap-2027-0042",
+  "roleId": "7c1e5b0a-3f4d-4c52-9e0a-1d2b3c4d5e6f",
+  "seniorityLevel": "SENIOR",
+  "startDate": "2027-03-01",
+  "endDate": "2027-08-31",
+  "volumePersonDays": 120,
+  "team": "Payments",
+  "responseDeadline": "2027-02-10"
+}
+```
+
+Answer (`201`; the same call again gives `200` and the same `requestId`):
+
+```json
+{
+  "requestId": "0d6f1c52-8c47-4a3e-9f0b-2f3a8e5b7c11",
+  "status": "DRAFT",
+  "source": "GROUP3_CAPACITY_GAP",
+  "sourceReference": "gap-2027-0042",
+  "roleId": "7c1e5b0a-3f4d-4c52-9e0a-1d2b3c4d5e6f",
+  "roleName": "Backend Developer",
+  "categoryName": "Development",
+  "seniorityLevel": "SENIOR",
+  "startDate": "2027-03-01",
+  "endDate": "2027-08-31",
+  "volumePersonDays": 120.0,
+  "responseDeadline": "2027-02-10",
+  "fte": null,
+  "team": "Payments",
+  "hiringManager": null,
+  "requiredSkills": [],
+  "departmentId": null,
+  "onsite": false,
+  "contractId": null,
+  "rejectionReason": null,
+  "createdBy": "group3-intake",
+  "createdAt": "2026-12-03T09:14:03Z",
+  "updatedAt": "2026-12-03T09:14:03Z"
+}
+```
+
+Status values: `DRAFT` (created), `APPROVED`, `REJECTED`, `SENT`, `ORDERED`, `CANCELLED`. Only `DRAFT` is set in US-06, the others follow in US-07 and later. Mapping for Group 1: DRAFT and APPROVED = RECEIVED, SENT = SOURCING, ORDERED = FILLED.
+Every created request is written to the audit trail (entity `request`, action `CREATE`). A repeated intake call writes nothing.
+Error format as everywhere: `{"detail": "..."}`. For `422` the detail is a list with one entry per wrong field.
+
+## Role catalogue (US-01)
+
+Changes need the Sourcing Manager.
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/api/role-categories?active=true` | | `active` filter optional |
+| POST | `/api/role-categories` | `{"name": "Development"}` | 201, 409 if name exists |
+| PATCH | `/api/role-categories/{id}` | `{"name": "Software"}` | rename |
+| POST | `/api/role-categories/{id}/deactivate` | | also deactivates its roles |
+| POST | `/api/role-categories/{id}/activate` | | roles stay inactive |
+| GET | `/api/roles?active=true&category_id=...` | | filters optional |
+| POST | `/api/roles` | `{"category_id": "...", "name": "Java Developer"}` | 409 if duplicate or category inactive |
+| PATCH | `/api/roles/{id}` | `{"name": "Backend Developer"}` | rename |
+| POST | `/api/roles/{id}/deactivate` | | cannot be used in new requests |
+| POST | `/api/roles/{id}/activate` | | 409 if category inactive |
+
+## Suppliers and framework contracts (US-02)
+
+Changes need the Sourcing Manager.
+
+### Supplier ID (to agree with Group 7)
+
+The `id` of a supplier is the shared `supplierId`. It is text like `sup-01` (agreed form with Group 7: letters, digits, `. _ : -`, 1 to 64 characters, starting with a letter or digit).
+- Default: Group 6 creates a UUID when the supplier is registered.
+- If Group 7 already has an ID for this supplier, send it as `supplier_id` in `POST /api/suppliers`, or use the take-over below. We keep it unchanged.
+- The ID cannot be changed afterwards.
+
+### Rule: who can receive requests
+
+A supplier is `selectable` only if both are true:
+1. the supplier is active, and
+2. it has a framework contract whose calculated status is `ACTIVE` today.
+
+`not_selectable_reason` tells why not: `Supplier is deactivated`, `Framework contract has not started yet`, `Framework contract has expired`, `Framework contract is still a draft`, `Framework contract was terminated` or `No framework contract`.
+US-07 (send request) uses the same rule.
+
+### Contract status
+
+A person sets `DRAFT`, `ACTIVE` or `TERMINATED`. The status you read is calculated from the dates every time, so no job is needed:
+
+| Status | Meaning |
+|---|---|
+| `DRAFT` | Not signed off yet |
+| `ACTIVE` | Set to active and today is between valid_from and valid_to (both days included) |
+| `SCHEDULED` | Set to active, but valid_from is in the future |
+| `EXPIRED` | Set to active, but valid_to has passed |
+| `TERMINATED` | Ended by the Sourcing Manager, cannot be changed or activated again |
+
+A supplier can have several contracts over time (for example renewals), but two `ACTIVE` contracts of the same supplier must not overlap in time (409).
+
+### Endpoints
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/api/suppliers?active=&selectable=` | | Filters optional. Each supplier includes its contracts |
+| POST | `/api/suppliers` | `{"name": "TechCorp", "supplier_id": "sup-01, optional"}` | 201. 409 if name or ID exists |
+| GET | `/api/suppliers/{id}` | | 404 if unknown |
+| PATCH | `/api/suppliers/{id}` | `{"name": "TechCorp GmbH"}` | rename |
+| POST | `/api/suppliers/{id}/deactivate` | | cannot receive requests anymore |
+| POST | `/api/suppliers/{id}/activate` | | |
+| GET | `/api/framework-contracts?supplier_id=` | | |
+| POST | `/api/framework-contracts` | `{"supplier_id": "...", "reference": "fc-2027", "title": "IT Expert Services 2027 (optional)", "valid_from": "2026-01-01", "valid_to": "2026-12-31", "status": "DRAFT"}` | `status` is `DRAFT` (default) or `ACTIVE`. 409 if this supplier already has this reference (the same reference is allowed for different suppliers) or the contract overlaps an active one. 422 if valid_to is before valid_from |
+| GET | `/api/framework-contracts/{id}` | | |
+| PATCH | `/api/framework-contracts/{id}` | `{"reference": "...", "title": "...", "valid_from": "...", "valid_to": "..."}` | All fields optional. An empty `title` removes it. 409 if terminated |
+| POST | `/api/framework-contracts/{id}/activate` | | DRAFT to ACTIVE. 409 on overlap or if terminated |
+| POST | `/api/framework-contracts/{id}/terminate` | | Cannot be undone |
+
+### Take over from Group 7 (Sourcing Manager only)
+
+We call Group 7's API (`GET /suppliers`, `GET /framework-contracts`, address in `GROUP7_BASE_URL`, default `http://localhost:8080/api/v1`). Their contract is in `docs/group7/openapi.yaml`.
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/api/group7/suppliers` | | Their suppliers with the framework contracts they take part in, already mapped to our statuses. `already_registered` shows if we have the supplier. 502 if Group 7 cannot be reached |
+| POST | `/api/group7/import-suppliers` | `{"supplier_ids": ["sup-01", "sup-02"]}` | Per supplier `created`, `existing`, `skipped` or `not_found`, and per contract `imported` or `skipped` with the reason. Existing data is never changed. Repeating is safe |
+
+Mapping: Group 7 supplier `id` = our supplier `id`. Group 7 contract `id` = our contract `reference`. `startDate`/`endDate` = `valid_from`/`valid_to`. `title` = `title`. Status from contract status and participation status, see README ("Decisions we made on our own"). Every take-over is written to the audit trail with action `IMPORT`.
+
+Group 7 always includes the participations in `GET /framework-contracts`, so we read only that list. A contract is matched by the pair (contract ID, supplier ID), as Group 7 offers carry both. Their offers are not used yet (US-07).
+
+Example `GET /api/suppliers?selectable=true`:
+
+```json
+[
+  {
+    "id": "db02ed83-fedf-4855-bf0c-9f420ff84b80",
+    "name": "TechCorp",
+    "active": true,
+    "selectable": true,
+    "not_selectable_reason": null,
+    "current_contract": {
+      "id": "14081584-42fe-450f-9189-1cbae83fe6f6",
+      "supplier_id": "db02ed83-fedf-4855-bf0c-9f420ff84b80",
+      "reference": "FWA-2026-001",
+      "valid_from": "2026-01-01",
+      "valid_to": "2026-12-31",
+      "status": "ACTIVE"
+    },
+    "contracts": [ "... same contract objects ..." ]
+  }
+]
+```
+
+## Contract versions and negotiation (US-03)
+
+A framework contract can have many versions, one per negotiation round. A version carries the price limits of that round: the maximum daily rate per role and seniority level (EUR) and an optional travel surcharge cap. Changes need the Sourcing Manager. Reading is open to everyone.
+
+### Version status
+
+| Status | Meaning | Who sets it |
+|---|---|---|
+| `DRAFT` | Being prepared | Created as draft (default) |
+| `IN_NEGOTIATION` | Being negotiated | Person, from `DRAFT` |
+| `ACTIVE` | The agreed price limits | Person, from `DRAFT` or `IN_NEGOTIATION` |
+| `SUPERSEDED` | Replaced by a newer active version | Automatic only, when a newer version is activated |
+
+Only one version per framework contract can be `ACTIVE`. The database enforces this as well. Activating a version sets the previous `ACTIVE` one to `SUPERSEDED`. `ACTIVE` and `SUPERSEDED` versions are read only: their rates and cap cannot be changed (409). `SUPERSEDED` is final.
+
+### Endpoints
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/api/framework-contracts/{id}/versions` | | All versions, oldest first, each with its rates |
+| POST | `/api/framework-contracts/{id}/versions` | `{"status": "DRAFT", "version_date": "2026-11-26", "copy_previous": true}` | 201. `version_date` defaults to today. `copy_previous: true` copies the rates and travel cap of the latest version; rates of deactivated roles are left out. 409 if there is no version to copy from or the contract is terminated |
+| GET | `/api/contract-versions/{id}` | | One version with its rates. `editable` tells whether it can still be changed |
+| PUT | `/api/contract-versions/{id}/rates` | `{"travel_surcharge_cap": 60, "rates": [{"role_id": "...", "seniority": "SENIOR", "max_daily_rate": 850, "currency": "EUR"}]}` | Replaces all rates (used by the rate grid). `travel_surcharge_cap`: if the field is left out the cap stays as it is, `null` removes it. 422 for a role that does not exist or is deactivated, a role and level given twice, a rate not above 0, or a missing currency. 409 if the version is `ACTIVE` or `SUPERSEDED` |
+| PUT | `/api/contract-versions/{id}/travel-cap` | `{"travel_surcharge_cap": 250.5}` or `{"travel_surcharge_cap": null}` | US-05. Sets, changes or removes the cap of one version without touching its rates. The field is mandatory, `null` removes the cap. 422 for a negative value, more than 100000, more than two decimals or a missing field. 409 if the version is `ACTIVE` or `SUPERSEDED`. 403 for everybody except the Sourcing Manager. No audit entry if the value does not change |
+| POST | `/api/contract-versions/{id}/status` | `{"status": "IN_NEGOTIATION"}` or `{"status": "ACTIVE"}` | 409 if the move is not allowed (for example from `ACTIVE` back to `IN_NEGOTIATION`, or from `SUPERSEDED`). Activation supersedes the previous active version |
+| GET | `/api/framework-contracts/{id}/versions/compare?from_version=1&to_version=2` | | Rate by rate comparison by version number. Each row: `change` (`added`, `removed`, `changed`, `unchanged`), `from_rate`, `to_rate`, `delta` (to minus from). Also the travel cap of both versions |
+
+Example version (`GET /api/contract-versions/{id}`):
+
+```json
+{
+  "id": "3f0c...",
+  "framework_contract_id": "14081584-42fe-450f-9189-1cbae83fe6f6",
+  "version_number": 2,
+  "version_date": "2026-11-26",
+  "status": "ACTIVE",
+  "travel_surcharge_cap": 60.0,
+  "editable": false,
+  "rates": [
+    { "role_id": "7c1e...", "role_name": "Backend Developer", "seniority": "SENIOR", "max_daily_rate": 850.0, "currency": "EUR" }
+  ]
+}
+```
+
+Every change (create, copy, rates saved, status change, activation and supersede) is written to the audit trail with entity `contract_version`.
+
+### Travel surcharge cap (US-05)
+
+- One cap per contract version (a single field of the version, so there can never be two). It applies to all roles and seniority levels and is returned as `travel_surcharge_cap` with every version, next to the rates.
+- **Unit: an amount in EUR, not a percentage** (proposal, the team must confirm). Allowed values: 0 to 100000 with at most two decimals. `null` means no cap. 0 is a real cap (no travel surcharge allowed).
+- Only while the version is `DRAFT` or `IN_NEGOTIATION`. The cap of an `ACTIVE` or `SUPERSEDED` version is read only.
+- A new version with `copy_previous: true` takes over the cap of the latest version.
+- Every change is in the audit trail, for example `version 1: travel cap none -> 250.5 EUR`.
+
+## Maximum daily rates per role and level (US-04)
+
+Each contract version has exactly one maximum daily rate per role and seniority level. Role, level, rate and currency are all mandatory, and the rate must be above zero. A role and level without a rate is **not allowed** for the supplier. Rates of an `ACTIVE` or `SUPERSEDED` version cannot be changed (409). Reading is open to everyone. Changes need the Sourcing Manager.
+
+Currency: only `EUR` is accepted for now (`Currency` in `schemas_versions.py`). Adding another currency is a team decision.
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/api/contract-versions/{id}/rates` | | All rates of a version, sorted by role name and level |
+| GET | `/api/contract-versions/{id}/max-rate?role_id=...&seniority=SENIOR` | | The maximum rate for one version, role and level. **404 "Not allowed"** if there is no rate for this combination |
+| POST | `/api/contract-versions/{id}/rates` | `{"role_id": "...", "seniority": "SENIOR", "max_daily_rate": 900, "currency": "EUR"}` | 201. 409 if the combination already has a rate (use PATCH), or the version is locked. 422 for an unknown or deactivated role, a missing field, a rate not above 0, or another currency |
+| GET | `/api/contract-rates/{rate_id}` | | One rate |
+| PATCH | `/api/contract-rates/{rate_id}` | `{"max_daily_rate": 950}` and/or `{"currency": "EUR"}` | At least one field. 409 if the version is locked. 422 for an invalid value |
+| DELETE | `/api/contract-rates/{rate_id}` | | 204. Afterwards the role and level are not allowed in this version. 409 if the version is locked |
+
+Every add, change and removal is written to the audit trail with entity `contract_version` and actions `RATE_ADD`, `RATE_CHANGE` and `RATE_DELETE`.
+
+Example rate (`GET /api/contract-rates/{rate_id}`):
+
+```json
+{ "role_id": "7c1e...", "role_name": "Backend Developer", "seniority": "SENIOR", "max_daily_rate": 900.0, "currency": "EUR" }
+```
+
+## Audit trail (all stories)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/audit-log?limit=50&entity=supplier&entity=framework_contract&entity=contract_version` | Sourcing Manager only, newest first. `entity` is optional and can be repeated. Values so far: `role_category`, `role`, `supplier`, `framework_contract`, `contract_version`. Action `IMPORT` = taken over from Group 7 |
+| GET | `/api/audit-log?after_id=<id>&limit=100` | Change feed (see below). Sourcing Manager only, oldest first |
+
+Every change (create, rename, deactivate, activate, terminate, date change, rates saved, status change, supersede) is stored with user, time, entity, action and detail.
+
+### Change feed (for polling)
+
+Every audit entry has an `id` that is unique and grows with every change. To get changes without webhooks, a client:
+
+1. Reads the full data once with the list endpoints (snapshot).
+2. Keeps the last `id` it has processed, starting at `0`.
+3. Calls `GET /api/audit-log?after_id=<last id>&limit=100`. The response holds only newer entries, oldest first. Empty list = nothing new.
+4. For each entry, re-reads the changed object with its GET endpoint (`entity` and `entity_id` say which one) and stores the new `id` as the cursor.
+
+Example entry (`entity` `contract_version`, `entity_id` = version ID):
+
+```json
+{
+  "id": 42,
+  "created_at": "2026-11-26T09:14:03Z",
+  "actor": "Abbasi",
+  "entity": "contract_version",
+  "entity_id": "b7c1d2e3-0000-4000-8000-000000000001",
+  "action": "STATUS",
+  "detail": "IN_NEGOTIATION -> ACTIVE"
+}
+```
+
+Notes:
+- The feed does not push: webhooks and automatic retries are not implemented yet. A client must poll.
+- `detail` is text for people to read. Use `entity`, `entity_id` and `action` in code, not `detail`.
+- The feed is for Sourcing Manager accounts only (development stand-in, see README). Group 5 needs a read account before it can use it.
+
+## Error format
+
+```json
+{ "detail": "A role category with this name already exists" }
+```
+
+Codes: `403` wrong role, `404` unknown ID, `409` conflict (duplicate, overlap, inactive parent, terminated), `422` invalid input (for example empty name or wrong date order).
+
+## Still to be agreed with other groups
+
+Event schemas and expert IDs, volume unit, cloud URL (see messages to Groups 1, 2, 3, 4, 5, 7).
+Agreed with Group 7: naming (camelCase for what we send, snake_case for our API as it is), role IDs from `GET /api/catalogue` (we are the only owner of the catalogue), and the status mapping for the take-over.
+Open with Group 7: `/sourcing-requests` and the `RequestSent` event. Group 7 is waiting for our draft.
