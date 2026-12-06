@@ -44,6 +44,22 @@ class Role(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     category: Mapped[RoleCategory] = relationship(back_populates="roles")
+    skills: Mapped[list["RoleSkill"]] = relationship(
+        back_populates="role", cascade="all, delete-orphan", order_by="RoleSkill.name"
+    )
+
+
+class RoleSkill(Base):
+    """A skill a Hiring Manager can pick for a role in a request (US-06). Group 6 maintains the list per role."""
+
+    __tablename__ = "role_skill"
+    __table_args__ = (UniqueConstraint("role_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    role_id: Mapped[str] = mapped_column(ForeignKey("role.id"))
+    name: Mapped[str] = mapped_column(String(50))
+
+    role: Mapped[Role] = relationship(back_populates="skills")
 
 
 class AuditLog(Base):

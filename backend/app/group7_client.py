@@ -24,13 +24,21 @@ import httpx
 DEFAULT_BASE_URL = "http://localhost:8080/api/v1"
 
 
+def default_base_url() -> str:
+    """Without GROUP7_BASE_URL: our own stand-in if ENABLE_GROUP7_SUPPLIERS is on (same app, same port), else localhost:8080."""
+    if os.getenv("ENABLE_GROUP7_SUPPLIERS", "").lower() in ("1", "true", "yes"):
+        port = os.getenv("PORT") or os.getenv("WEBSITES_PORT") or "8000"
+        return f"http://127.0.0.1:{port}/group7-suppliers/api/v1"
+    return DEFAULT_BASE_URL
+
+
 class Group7Error(Exception):
     """Group 7 could not be reached or sent something we cannot read."""
 
 
 class Group7Client:
     def __init__(self, base_url: str | None = None, timeout: float = 5.0, transport: httpx.BaseTransport | None = None):
-        self.base_url = (base_url or os.getenv("GROUP7_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = (base_url or os.getenv("GROUP7_BASE_URL") or default_base_url()).rstrip("/")
         self.timeout = timeout
         self.transport = transport  # tests pass a fake transport here
 

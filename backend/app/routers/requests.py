@@ -63,6 +63,23 @@ def find_by_source(db: Session, source: str, reference: str | None) -> ExternalR
     )
 
 
+def check_skills(role: Role, chosen: list[str]) -> list[str]:
+    """If the role has a skill list, at least one skill must be chosen and every skill must be on the list.
+    Roles without a list (new roles) keep the old free text behaviour. Returns the skills in the catalogue spelling."""
+    allowed = {s.name.lower(): s.name for s in role.skills}
+    if not allowed:
+        return chosen
+    if not chosen:
+        raise HTTPException(status_code=422, detail=f"Choose at least one skill for {role.name}")
+    unknown = [s for s in chosen if s.lower() not in allowed]
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown skill for {role.name}: {', '.join(unknown)}. Allowed: {', '.join(allowed.values())}",
+        )
+    return [allowed[s.lower()] for s in chosen]
+
+
 @router.post("/requests", response_model=RequestOut, response_model_by_alias=True, status_code=201)
 def create_request(
     body: RequestCreate,
@@ -87,6 +104,8 @@ def create_request(
     if not role.active or not role.category.active:
         raise HTTPException(status_code=404, detail=f"Role '{role.name}' is deactivated and cannot be requested")
 
+    skills = check_skills(role, body.required_skills)
+
     item = ExternalRequest(
         source=body.source,
         source_reference=body.source_reference,
@@ -98,7 +117,7 @@ def create_request(
         fte=body.fte,
         team=body.team,
         hiring_manager=body.hiring_manager,
-        required_skills=body.required_skills,
+        required_skills=skills,
         department_id=body.department_id,
         onsite=body.onsite,
         response_deadline=body.response_deadline,

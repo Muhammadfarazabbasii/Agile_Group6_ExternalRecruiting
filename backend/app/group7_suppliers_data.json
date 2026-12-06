@@ -1,0 +1,158 @@
+{
+  "suppliers": [
+    {"id": "sup-01", "name": "Nordlicht IT Consulting", "status": "active"},
+    {"id": "sup-02", "name": "Rheinmain Experts GmbH", "status": "active"},
+    {"id": "sup-03", "name": "Alpen Digital AG", "status": "active"},
+    {"id": "sup-04", "name": "Old Harbour Consulting", "status": "inactive"},
+    {"id": "sup-05", "name": "Vistula Software Sp. z o.o.", "status": "active"},
+    {"id": "sup-06", "name": "Bengaluru CodeWorks Pvt Ltd", "status": "active"},
+    {"id": "sup-07", "name": "Lusitano Digital Lda", "status": "active"},
+    {"id": "sup-08", "name": "Maple Leaf Systems Inc.", "status": "active"},
+    {"id": "sup-09", "name": "Thames Agile Partners Ltd", "status": "active"},
+    {"id": "sup-10", "name": "Iberia Cloud Engineering S.L.", "status": "active"},
+    {"id": "sup-11", "name": "Nieuwe Haven Data B.V.", "status": "active"},
+    {"id": "sup-12", "name": "Lion City Analytics Pte Ltd", "status": "active"},
+    {"id": "sup-13", "name": "Andes Software Labs S.A.", "status": "active"},
+    {"id": "sup-14", "name": "Baltic Secure Solutions OÜ", "status": "active"},
+    {"id": "sup-15", "name": "Karachi Tech Consulting (Pvt) Ltd", "status": "active"},
+    {"id": "sup-16", "name": "Sakura DevOps K.K.", "status": "active"},
+    {"id": "sup-17", "name": "Fjord Data Insight AB", "status": "active"},
+    {"id": "sup-18", "name": "Emerald Isle Cyber Ltd", "status": "active"},
+    {"id": "sup-19", "name": "Southern Cross IT Services Pty Ltd", "status": "active"},
+    {"id": "sup-20", "name": "Carpathia Dev Studio S.R.L.", "status": "active"},
+    {"id": "sup-21", "name": "Gulf Digital Advisory FZ-LLC", "status": "active"},
+    {"id": "sup-22", "name": "Cape Town Cloud Collective (Pty) Ltd", "status": "active"},
+    {"id": "sup-23", "name": "Helvetia Identity & Access AG", "status": "active"},
+    {"id": "sup-24", "name": "Lakeside Business Analytics LLC", "status": "active"},
+    {"id": "sup-25", "name": "Pacific Rim Talent Partners Ltd", "status": "inactive"}
+  ],
+  "frameworkContracts": [
+    {
+      "id": "fc-2027", "title": "IT Expert Services 2027",
+      "startDate": "2026-01-01", "endDate": "2027-12-31", "status": "active",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-01", "contractId": "fc-2027", "supplierId": "sup-01", "status": "active", "joinedAt": "2026-11-01T09:00:00Z"},
+        {"id": "part-02", "contractId": "fc-2027", "supplierId": "sup-02", "status": "active", "joinedAt": "2026-11-02T09:00:00Z"},
+        {"id": "part-03", "contractId": "fc-2027", "supplierId": "sup-03", "status": "invited", "joinedAt": "2026-11-03T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "fc-2026", "title": "IT Expert Services 2026",
+      "startDate": "2026-01-01", "endDate": "2026-10-31", "status": "ended",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-10", "contractId": "fc-2026", "supplierId": "sup-01", "status": "active", "joinedAt": "2025-12-01T09:00:00Z"},
+        {"id": "part-11", "contractId": "fc-2026", "supplierId": "sup-04", "status": "withdrawn", "joinedAt": "2025-12-01T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-01T10:00:00Z"
+    },
+    {
+      "id": "fc-2027-dev", "title": "Software Development Experts 2027",
+      "startDate": "2026-12-01", "endDate": "2027-12-31", "status": "active",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-06", "contractId": "fc-2027-dev", "supplierId": "sup-05", "status": "active", "joinedAt": "2026-09-07T09:00:00Z"},
+        {"id": "part-07", "contractId": "fc-2027-dev", "supplierId": "sup-06", "status": "active", "joinedAt": "2026-10-08T09:00:00Z"},
+        {"id": "part-08", "contractId": "fc-2027-dev", "supplierId": "sup-07", "status": "active", "joinedAt": "2026-11-09T09:00:00Z"},
+        {"id": "part-09", "contractId": "fc-2027-dev", "supplierId": "sup-08", "status": "active", "joinedAt": "2026-09-10T09:00:00Z"},
+        {"id": "part-101", "contractId": "fc-2027-dev", "supplierId": "sup-20", "status": "active", "joinedAt": "2026-10-11T09:00:00Z"},
+        {"id": "part-102", "contractId": "fc-2027-dev", "supplierId": "sup-13", "status": "active", "joinedAt": "2026-11-12T09:00:00Z"},
+        {"id": "part-12", "contractId": "fc-2027-dev", "supplierId": "sup-15", "status": "rates_submitted", "joinedAt": "2026-09-13T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "fc-2027-con", "title": "Agile and Business Consulting Services 2027",
+      "startDate": "2027-01-01", "endDate": "2028-06-30", "status": "active",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-13", "contractId": "fc-2027-con", "supplierId": "sup-09", "status": "active", "joinedAt": "2026-10-14T09:00:00Z"},
+        {"id": "part-14", "contractId": "fc-2027-con", "supplierId": "sup-24", "status": "active", "joinedAt": "2026-11-15T09:00:00Z"},
+        {"id": "part-15", "contractId": "fc-2027-con", "supplierId": "sup-21", "status": "active", "joinedAt": "2026-09-16T09:00:00Z"},
+        {"id": "part-16", "contractId": "fc-2027-con", "supplierId": "sup-08", "status": "active", "joinedAt": "2026-10-17T09:00:00Z"},
+        {"id": "part-17", "contractId": "fc-2027-con", "supplierId": "sup-19", "status": "invited", "joinedAt": "2026-11-18T09:00:00Z"},
+        {"id": "part-18", "contractId": "fc-2027-con", "supplierId": "sup-25", "status": "withdrawn", "joinedAt": "2026-09-19T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "fc-2027-ops", "title": "Cloud and Operations Engineering 2027",
+      "startDate": "2026-11-01", "endDate": "2027-10-31", "status": "active",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-19", "contractId": "fc-2027-ops", "supplierId": "sup-10", "status": "active", "joinedAt": "2026-10-20T09:00:00Z"},
+        {"id": "part-20", "contractId": "fc-2027-ops", "supplierId": "sup-16", "status": "active", "joinedAt": "2026-11-21T09:00:00Z"},
+        {"id": "part-21", "contractId": "fc-2027-ops", "supplierId": "sup-22", "status": "active", "joinedAt": "2026-09-22T09:00:00Z"},
+        {"id": "part-22", "contractId": "fc-2027-ops", "supplierId": "sup-12", "status": "active", "joinedAt": "2026-10-23T09:00:00Z"},
+        {"id": "part-23", "contractId": "fc-2027-ops", "supplierId": "sup-06", "status": "active", "joinedAt": "2026-11-24T09:00:00Z"},
+        {"id": "part-24", "contractId": "fc-2027-ops", "supplierId": "sup-19", "status": "active", "joinedAt": "2026-09-25T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "fc-2027-data", "title": "Data and Analytics Specialists 2027",
+      "startDate": "2026-10-01", "endDate": "2027-09-30", "status": "active",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-25", "contractId": "fc-2027-data", "supplierId": "sup-11", "status": "active", "joinedAt": "2026-10-26T09:00:00Z"},
+        {"id": "part-26", "contractId": "fc-2027-data", "supplierId": "sup-12", "status": "active", "joinedAt": "2026-11-27T09:00:00Z"},
+        {"id": "part-27", "contractId": "fc-2027-data", "supplierId": "sup-17", "status": "active", "joinedAt": "2026-09-01T09:00:00Z"},
+        {"id": "part-28", "contractId": "fc-2027-data", "supplierId": "sup-24", "status": "active", "joinedAt": "2026-10-02T09:00:00Z"},
+        {"id": "part-29", "contractId": "fc-2027-data", "supplierId": "sup-06", "status": "active", "joinedAt": "2026-11-03T09:00:00Z"},
+        {"id": "part-30", "contractId": "fc-2027-data", "supplierId": "sup-05", "status": "rates_submitted", "joinedAt": "2026-09-04T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "fc-2027-sec", "title": "Cybersecurity and Identity Experts 2027",
+      "startDate": "2026-12-01", "endDate": "2027-11-30", "status": "active",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-31", "contractId": "fc-2027-sec", "supplierId": "sup-14", "status": "active", "joinedAt": "2026-10-05T09:00:00Z"},
+        {"id": "part-32", "contractId": "fc-2027-sec", "supplierId": "sup-18", "status": "active", "joinedAt": "2026-11-06T09:00:00Z"},
+        {"id": "part-33", "contractId": "fc-2027-sec", "supplierId": "sup-23", "status": "active", "joinedAt": "2026-09-07T09:00:00Z"},
+        {"id": "part-34", "contractId": "fc-2027-sec", "supplierId": "sup-02", "status": "active", "joinedAt": "2026-10-08T09:00:00Z"},
+        {"id": "part-35", "contractId": "fc-2027-sec", "supplierId": "sup-21", "status": "invited", "joinedAt": "2026-11-09T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "fc-2027-dx", "title": "Digital Transformation Experts 2027 (rate collection)",
+      "startDate": "2027-03-01", "endDate": "2028-02-29", "status": "rate_collection",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-36", "contractId": "fc-2027-dx", "supplierId": "sup-09", "status": "active", "joinedAt": "2026-09-10T09:00:00Z"},
+        {"id": "part-37", "contractId": "fc-2027-dx", "supplierId": "sup-13", "status": "rates_submitted", "joinedAt": "2026-10-11T09:00:00Z"},
+        {"id": "part-38", "contractId": "fc-2027-dx", "supplierId": "sup-19", "status": "rates_submitted", "joinedAt": "2026-11-12T09:00:00Z"},
+        {"id": "part-39", "contractId": "fc-2027-dx", "supplierId": "sup-22", "status": "invited", "joinedAt": "2026-09-13T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "fc-2028", "title": "Global Technology Talent Framework 2028",
+      "startDate": "2028-01-01", "endDate": "2029-12-31", "status": "draft",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-40", "contractId": "fc-2028", "supplierId": "sup-01", "status": "invited", "joinedAt": "2026-10-14T09:00:00Z"},
+        {"id": "part-41", "contractId": "fc-2028", "supplierId": "sup-11", "status": "invited", "joinedAt": "2026-11-15T09:00:00Z"},
+        {"id": "part-42", "contractId": "fc-2028", "supplierId": "sup-16", "status": "invited", "joinedAt": "2026-09-16T09:00:00Z"},
+        {"id": "part-43", "contractId": "fc-2028", "supplierId": "sup-23", "status": "invited", "joinedAt": "2026-10-17T09:00:00Z"},
+        {"id": "part-44", "contractId": "fc-2028", "supplierId": "sup-25", "status": "invited", "joinedAt": "2026-11-18T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "fc-2025", "title": "Legacy Application Support 2025",
+      "startDate": "2025-01-01", "endDate": "2025-12-31", "status": "ended",
+      "roleIds": [],
+      "participations": [
+        {"id": "part-45", "contractId": "fc-2025", "supplierId": "sup-03", "status": "active", "joinedAt": "2026-09-19T09:00:00Z"},
+        {"id": "part-46", "contractId": "fc-2025", "supplierId": "sup-07", "status": "withdrawn", "joinedAt": "2026-10-20T09:00:00Z"},
+        {"id": "part-47", "contractId": "fc-2025", "supplierId": "sup-20", "status": "active", "joinedAt": "2026-11-21T09:00:00Z"}
+      ],
+      "updatedAt": "2026-11-20T10:00:00Z"
+    }
+  ]
+}

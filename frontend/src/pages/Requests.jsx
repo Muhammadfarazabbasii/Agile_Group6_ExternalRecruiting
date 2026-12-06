@@ -14,7 +14,7 @@ const EMPTY = {
   volume: "",
   deadline: "",
   team: "",
-  skills: "",
+  skills: [],
   onsite: false,
 };
 
@@ -26,13 +26,15 @@ const FIELD_LABELS = {
   endDate: "End date",
   volume: "Volume (person-days)",
   deadline: "Response deadline",
+  skills: "Required skills",
 };
 
 // Checks the form before it is sent. The backend checks the same rules again.
-function validate(f) {
+function validate(f, roleSkills) {
   const found = {};
   if (!f.roleId) found.roleId = "Choose a role.";
   if (!f.level) found.level = "Choose a seniority level.";
+  if (f.roleId && roleSkills.length > 0 && f.skills.length === 0) found.skills = "Choose at least one skill.";
   if (!f.startDate) found.startDate = "Enter the start date.";
   if (!f.endDate) found.endDate = "Enter the end date.";
   if (!f.deadline) found.deadline = "Enter the response deadline.";
@@ -92,6 +94,19 @@ export default function Requests({ userKey }) {
   const levels = catalogue ? catalogue.seniority_levels : [];
   const category = categories.find((c) => c.id === form.categoryId);
   const roles = category ? category.roles : [];
+  const selectedRole = roles.find((r) => r.id === form.roleId);
+  const roleSkills = selectedRole && selectedRole.skills ? selectedRole.skills : [];
+
+  function chooseRole(id) {
+    // The skills belong to the role, so the choice starts again when the role changes.
+    setForm((f) => ({ ...f, roleId: id, skills: [] }));
+    setProblems((p) => ({ ...p, roleId: undefined, skills: undefined }));
+  }
+
+  function toggleSkill(name) {
+    setForm((f) => ({ ...f, skills: f.skills.includes(name) ? f.skills.filter((x) => x !== name) : [...f.skills, name] }));
+    setProblems((p) => ({ ...p, skills: undefined }));
+  }
 
   function set(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -106,7 +121,7 @@ export default function Requests({ userKey }) {
   async function submit(event) {
     event.preventDefault();
     setCreated(null);
-    const found = validate(form);
+    const found = validate(form, roleSkills);
     if (Object.keys(found).length > 0) {
       setProblems(found);
       return;
@@ -114,7 +129,6 @@ export default function Requests({ userKey }) {
     setProblems({});
     setBusy(true);
     try {
-      const skills = form.skills.split(",").map((s) => s.trim()).filter(Boolean);
       const saved = await api.createRequest({
         source: "MANUAL",
         roleId: form.roleId,
@@ -124,7 +138,7 @@ export default function Requests({ userKey }) {
         volumePersonDays: Number(form.volume),
         responseDeadline: form.deadline,
         team: form.team.trim() || null,
-        requiredSkills: skills,
+        requiredSkills: form.skills,
         onsite: form.onsite,
       });
       setCreated(saved);
@@ -178,7 +192,7 @@ export default function Requests({ userKey }) {
                 Role
                 <select
                   value={form.roleId}
-                  onChange={(e) => set("roleId", e.target.value)}
+                  onChange={(e) => chooseRole(e.target.value)}
                   disabled={!category}
                   aria-invalid={invalid("roleId")}
                 >
@@ -234,10 +248,10 @@ export default function Requests({ userKey }) {
                 Team (optional)
                 <input type="text" maxLength={100} value={form.team} onChange={(e) => set("team", e.target.value)} />
               </label>
-              <label>
-                Required skills (optional, separated by commas)
-                <input type="text" value={form.skills} onChange={(e) => set("skills", e.target.value)} placeholder="Java, Kafka" />
-              </label>
+              <div className="skills-field">
+                <span id="skills-label">Required skills{roleSkills.length > 0 ? " (choose at least one)" : ""}</span>
+                <SkillPicker skills={roleSkills} chosen={form.skills} onToggle={toggleSkill} invalid={invalid("skills")} hasRole={!!form.roleId} />
+              </div>
               <label className="checkbox">
                 <input type="checkbox" checked={form.onsite} onChange={(e) => set("onsite", e.target.checked)} />
                 Work on site
@@ -305,6 +319,25 @@ export default function Requests({ userKey }) {
         )}
       </section>
     </>
+  );
+}
+
+// Drop-down with a check box for every skill of the chosen role. The list comes from the catalogue (5 skills per role).
+function SkillPicker({ skills, chosen, onToggle, invalid, hasRole }) {
+  if (!hasRole) return <div className="skills-box disabled">Choose a role first</div>;
+  if (skills.length === 0) return <div className="skills-box disabled">This role has no skill list yet</div>;
+  return (
+    <details className="skills-box" aria-labelledby="skills-label" aria-invalid={invalid}>
+      <summary>{chosen.length === 0 ? "Choose skills" : `${chosen.join(", ")} (${chosen.length})`}</summary>
+      <div className="skills-list">
+        {skills.map((name) => (
+          <label key={name} className="checkbox">
+            <input type="checkbox" checked={chosen.includes(name)} onChange={() => onToggle(name)} />
+            {name}
+          </label>
+        ))}
+      </div>
+    </details>
   );
 }
 

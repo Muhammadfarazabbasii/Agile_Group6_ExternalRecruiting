@@ -142,6 +142,7 @@ export default function Catalogue({ userKey, canEdit }) {
             <tr>
               <th>Role</th>
               <th>Category</th>
+              <th>Skills</th>
               <th>Status</th>
               {canEdit && <th></th>}
             </tr>
@@ -149,13 +150,14 @@ export default function Catalogue({ userKey, canEdit }) {
           <tbody>
             {visibleRoles.length === 0 && (
               <tr>
-                <td colSpan={4} className="muted">No roles yet.</td>
+                <td colSpan={5} className="muted">No roles yet.</td>
               </tr>
             )}
             {visibleRoles.map((r) => (
               <tr key={r.id} className={r.active ? "" : "inactive"}>
                 <td>{r.name}</td>
                 <td>{r.category_name}</td>
+                <td className="muted">{r.skills && r.skills.length ? r.skills.join(", ") : "-"}</td>
                 <td>{r.active ? "Active" : "Deactivated"}</td>
                 {canEdit && (
                   <td className="actions">

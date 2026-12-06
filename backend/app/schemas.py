@@ -1,7 +1,7 @@
 """Shapes of the data that goes in and out of the API (this becomes the OpenAPI spec)."""
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 def _clean(value: str) -> str:
@@ -46,11 +46,34 @@ class RoleOut(BaseModel):
     category_name: str
     name: str
     active: bool
+    skills: list[str] = []
+
+
+class SkillsIn(BaseModel):
+    """The complete skill list of a role (replaces the old list)."""
+    skills: list[str] = Field(min_length=1, max_length=30)
+
+    @field_validator("skills")
+    @classmethod
+    def clean(cls, values: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for skill in values:
+            skill = skill.strip()
+            if not skill:
+                continue
+            if len(skill) > 50:
+                raise ValueError("a skill can have at most 50 characters")
+            if skill.lower() not in (c.lower() for c in cleaned):
+                cleaned.append(skill)
+        if not cleaned:
+            raise ValueError("at least one skill is needed")
+        return cleaned
 
 
 class CatalogueRole(BaseModel):
     id: str
     name: str
+    skills: list[str] = []
 
 
 class CatalogueCategory(BaseModel):

@@ -159,3 +159,20 @@ p.rate-box { border-style: dashed; background: #fbfbfc; border-color: var(--bord
 .st-ordered { background: #e2f4e8; color: #17653a; border-color: #b7e0c4; }
 .st-rejected, .st-cancelled { background: #fdecea; color: #8a1f14; border-color: #f3b9b3; }
 .contract-form label.checkbox { flex-direction: row; align-items: center; padding-bottom: 8px; }
+
+/* Skill drop-down with check boxes (US-06) */
+.skills-field { align-self: flex-start; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); min-width: 260px; flex: 1; }
+.skills-box { position: relative; font-size: 15px; color: var(--text); border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.skills-box summary { padding: 8px 10px; cursor: pointer; list-style: none; }
+.skills-box summary::after { content: "\25BE"; float: right; color: var(--muted); }
+.skills-box[aria-invalid="true"] { border-color: #c0392b; }
+.skills-box.disabled { padding: 8px 10px; color: var(--muted); background: #f6f7f9; }
+.skills-list { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--border); }
+.skills-list .checkbox { display: flex; flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 15px; }
+.skills-list input { flex: none; min-width: 0; }
+
+/* Login (cloud) */
+.login-form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.login-form label { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); gap: 4px; }
+.login-form input { min-width: 130px; }
+.session { display: flex; gap: 10px; align-items: center; font-size: 14px; }
