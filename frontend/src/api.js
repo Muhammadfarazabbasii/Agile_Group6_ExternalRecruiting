@@ -6,9 +6,32 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 let currentUser = { name: "Abbasi", role: "SOURCING_MANAGER" };
+let token = null;
 
+// Development mode: the chosen user is sent as headers. Login mode: the token from the login is sent instead.
 export function setUser(user) {
   currentUser = user;
+}
+
+const TOKEN_KEY = "g6-token";
+
+export function loadToken() {
+  try {
+    token = window.sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    token = null;
+  }
+  return token;
+}
+
+export function setToken(value) {
+  token = value;
+  try {
+    if (value) window.sessionStorage.setItem(TOKEN_KEY, value);
+    else window.sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // storage not available: the login then only lasts until the page is reloaded
+  }
 }
 
 async function request(path, options = {}) {
@@ -18,8 +41,14 @@ async function request(path, options = {}) {
       "Content-Type": "application/json",
       "X-User-Role": currentUser.role,
       "X-User-Name": currentUser.name,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
+  if (res.status === 401 && token && path !== "/api/auth/login") {
+    // The login ran out (12 hours) or is not valid any more: go back to the guest view.
+    setToken(null);
+    window.location.reload();
+  }
   if (!res.ok) {
     let message = `Error ${res.status}`;
     try {
@@ -38,6 +67,8 @@ const post = (path, body) => request(path, { method: "POST", body: body ? JSON.s
 const patch = (path, body) => request(path, { method: "PATCH", body: JSON.stringify(body) });
 
 export const api = {
+  me: () => request("/api/auth/me"),
+  login: (username, password) => post("/api/auth/login", { username, password }),
   // US-01 role catalogue
   seniorityLevels: () => request("/api/seniority-levels"),
   categories: () => request("/api/role-categories"),

@@ -72,3 +72,30 @@ Render's free plan is good for a first try, not for a long demo: a free web serv
 ## For the report (cloud chapter)
 
 Platform and why, the parts (frontend, backend, database), the settings above, the pipeline (CI on every push, deploy), the public addresses, screenshots of the running app and of the cloud portal.
+
+## Stand-in for Group 7 (until they give their URL)
+
+`backend/app/group7_suppliers.py` answers like Group 7's API (`/api/v1/suppliers`, `/api/v1/framework-contracts`, `/api/v1/sourcing-requests`) with sample data from `backend/app/group7_suppliers_data.json`. It is **ours, not Group 7's**: edit the data file to play through cases (withdrawn supplier, ended contract).
+
+- **Local:** `cd backend`, `python -m uvicorn app.group7_suppliers:app --port 8080`, and start the backend with `GROUP7_BASE_URL=http://localhost:8080/api/v1`.
+- **Azure (no second app needed):** App Service -> Environment variables, add only `ENABLE_GROUP7_SUPPLIERS` = `true` (the app then finds the stand-in by itself; `GROUP7_BASE_URL` stays unset), save, restart. Edit the stand-in data in the browser at `https://<your-app-host>/group7-suppliers/docs` (`PUT /data`, `POST /reset`). Then "Take over suppliers from Group 7" works in the live app.
+- **When Group 7 gives their real URL:** set `GROUP7_BASE_URL` to it and remove `ENABLE_GROUP7_SUPPLIERS`. Nothing else changes.
+- Tell Group 7 that you use a stand-in, and say in the report that the take-over was tested against it.
+
+## Login (only Group 6 edits) and the start catalogue in the cloud
+
+In the cloud the app should not use the development role switch. Add these in Azure (App Service -> Settings -> Environment variables), then Apply and Restart:
+
+| Name | Value | Meaning |
+|---|---|---|
+| `AUTH_MODE` | `login` | Switch on user name and password. Without a login everybody is a guest who can only read |
+| `APP_USERS` | `abbasi:StrongPw1:SOURCING_MANAGER;faraz:StrongPw2:HIRING_MANAGER` | `name:password:ROLE`, entries separated by `;`. Roles: SOURCING_MANAGER (edits catalogue, suppliers, contracts, rates), HIRING_MANAGER (creates requests), CONTRACT_MANAGER (no edit rights yet). Choose your own passwords, one entry per team member |
+| `SECRET_KEY` | a long random text (30+ characters) | Signs the login token. Never put it in the repository |
+| `INTAKE_API_KEY` | a long random text | Optional. Groups 1 and 3 send it as header `X-API-Key` to create requests. Leave it out if they should not write |
+| `SEED_CATALOGUE` | `true` | Adds the 5 categories, 22 roles and 5 skills per role if they are missing. Changes nothing that exists. Can stay on |
+
+Notes:
+- Other groups open the address without logging in and see everything read-only (the audit trail stays for the Sourcing Manager).
+- The login lasts 12 hours. A password change = change `APP_USERS` and restart; old tokens stay valid until they expire unless `SECRET_KEY` is changed too.
+- Passwords are stored as app settings in Azure, not in the code or in GitHub. Do not write them in chats.
+- Locally nothing changes: without `AUTH_MODE` the role switch of the development mode is used.

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..audit import log
 from ..auth import User, require_sourcing_manager
 from ..database import get_db
-from ..models import AuditLog, Role, RoleCategory, SeniorityLevel
+from ..models import AuditLog, Role, RoleCategory, RoleSkill, SeniorityLevel
 from ..schemas import (
     AuditOut,
     CatalogueOut,
@@ -15,6 +15,7 @@ from ..schemas import (
     RoleCreate,
     RoleOut,
     SeniorityOut,
+    SkillsIn,
 )
 
 router = APIRouter(prefix="/api", tags=["Role catalogue (US-01)"])
@@ -43,6 +44,7 @@ def role_out(role: Role) -> RoleOut:
         category_name=role.category.name,
         name=role.name,
         active=role.active,
+        skills=[s.name for s in role.skills],
     )
 
 
@@ -215,12 +217,40 @@ def get_catalogue(db: Session = Depends(get_db)):
             {
                 "id": c.id,
                 "name": c.name,
-                "roles": [{"id": r.id, "name": r.name} for r in sorted(c.roles, key=lambda r: r.name) if r.active],
+                "roles": [{"id": r.id, "name": r.name, "skills": [s.name for s in r.skills]} for r in sorted(c.roles, key=lambda r: r.name) if r.active],
             }
             for c in categories
         ],
         seniority_levels=levels,
     )
+
+
+# ---------- skills per role (used by US-06) ----------
+
+@router.get("/roles/{role_id}/skills", response_model=list[str])
+def get_role_skills(role_id: str, db: Session = Depends(get_db)):
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status_code=404, detail="Role not found")
+    return [s.name for s in role.skills]
+
+
+@router.put("/roles/{role_id}/skills", response_model=list[str])
+def replace_role_skills(
+    role_id: str,
+    body: SkillsIn,
+    user: User = Depends(require_sourcing_manager),
+    db: Session = Depends(get_db),
+):
+    """Replaces the skill list of a role. The Hiring Manager can only pick from this list in a request."""
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status_code=404, detail="Role not found")
+    before = [s.name for s in role.skills]
+    role.skills = [RoleSkill(name=name) for name in body.skills]
+    log(db, user, "role", role.id, "UPDATE_SKILLS", f"skills of '{role.name}': {', '.join(before) or 'none'} -> {', '.join(body.skills)}")
+    db.commit()
+    return [s.name for s in role.skills]
 
 
 # ---------- audit trail ----------

@@ -7,8 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .database import Base, engine
-from .routers import catalogue, group7, rates, requests, suppliers, versions
+from .routers import auth_routes, catalogue, group7, rates, requests, suppliers, versions
 from .seed import seed
+from .seed_catalogue import seed_catalogue
 
 
 @asynccontextmanager
@@ -16,6 +17,8 @@ async def lifespan(app: FastAPI):
     # Runs once when the server starts: create tables and fill the fixed seniority levels.
     Base.metadata.create_all(engine)
     seed()
+    if os.getenv("SEED_CATALOGUE", "").lower() in ("1", "true", "yes"):
+        seed_catalogue()  # adds missing categories, roles and skills, changes nothing else
     yield
 
 
@@ -42,6 +45,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_routes.router)
 app.include_router(catalogue.router)
 app.include_router(suppliers.router)
 app.include_router(group7.router)
@@ -55,6 +59,13 @@ def health():
     """Health endpoint (course requirement: observability)."""
     return {"status": "ok"}
 
+
+# Optional stand-in for Group 7 while their real server is not available (see group7_suppliers.py).
+# Off by default: the real Group 7 must be used as soon as we have their address.
+if os.getenv("ENABLE_GROUP7_SUPPLIERS", "").lower() in ("1", "true", "yes"):
+    from .group7_suppliers import app as group7_suppliers_app
+
+    app.mount("/group7-suppliers", group7_suppliers_app)
 
 # Cloud: the deploy workflow copies the built React app into backend/static. If that folder exists, the API
 # also serves the web pages, so frontend and API share one address. Must stay the last route (it matches "/").

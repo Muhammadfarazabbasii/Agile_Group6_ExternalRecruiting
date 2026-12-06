@@ -333,3 +333,10 @@ Group 7 confirmed these points in their reply:
 - Base URL: configurable with `GROUP7_BASE_URL`, needed because the address changes when we deploy on render.com.
 
 Still open: `/sourcing-requests` and the `RequestSent` event. Group 7 is waiting for our draft.
+
+
+## Skills per role, login (added after US-06)
+
+- **Skills:** every role has a list of skills (start catalogue: 5 per role, 22 roles in 5 categories, see `backend/app/seed_catalogue.py`). `GET /api/catalogue` returns them with the roles, `PUT /api/roles/{id}/skills` replaces the list (Sourcing Manager). In the request form the skills are a drop-down with check boxes and **at least one must be chosen** when the role has a list. The API refuses skills that are not on the list (422, with the allowed ones). Roles without a list keep free text.
+- **Login:** `AUTH_MODE=login` turns on user name and password (`POST /api/auth/login`, token valid 12 hours). Group 6 users come from `APP_USERS`; everybody else is a guest and can only read. Groups 1 and 3 can create requests with `X-API-Key` if `INTAKE_API_KEY` is set. Without `AUTH_MODE` the role switch for local work stays. Details in `DEPLOY.md`.
+- 309 tests (33 new: login, tokens, guests, API key, skills, start catalogue).
