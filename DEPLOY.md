@@ -88,8 +88,8 @@ In the cloud the app should not use the development role switch. Add these in Az
 
 | Name | Value | Meaning |
 |---|---|---|
-| `AUTH_MODE` | `login` | Switch on user name and password. Without a login everybody is a guest who can only read |
-| `APP_USERS` | `abbasi:StrongPw1:SOURCING_MANAGER;faraz:StrongPw2:HIRING_MANAGER` | `name:password:ROLE`, entries separated by `;`. Roles: SOURCING_MANAGER (edits catalogue, suppliers, contracts, rates), HIRING_MANAGER (creates requests), CONTRACT_MANAGER (no edit rights yet). Choose your own passwords, one entry per team member |
+| `AUTH_MODE` | `login` | Switch on user name and password. Without a login nothing can be seen (login page "GHAR"); the guest user can only read |
+| `APP_USERS` | `sourcing:Pw-One:SOURCING_MANAGER;hiring:Pw-Two:HIRING_MANAGER;guest:Pw-Three:VIEWER` | `name:password:ROLE`, entries separated by `;`. Roles: SOURCING_MANAGER (edits catalogue, suppliers, contracts, rates, approves requests), HIRING_MANAGER (creates requests, everything else read-only), VIEWER = guest (reads everything, changes nothing; give this login to the other groups), CONTRACT_MANAGER (no edit rights yet). The three names above are examples, use your own passwords. Choose your own passwords, one entry per team member |
 | `SECRET_KEY` | a long random text (30+ characters) | Signs the login token. Never put it in the repository |
 | `INTAKE_API_KEY` | a long random text | Optional. Groups 1 and 3 send it as header `X-API-Key` to create requests. Leave it out if they should not write |
 | `SEED_CATALOGUE` | `true` | Adds the 5 categories, 22 roles and 5 skills per role if they are missing. Changes nothing that exists. Can stay on |

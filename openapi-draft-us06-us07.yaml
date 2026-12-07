@@ -1,12 +1,22 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-  version: 0.4.0-draft
+  version: 0.5.0-draft
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
     Status (0.4.0-draft): `POST /api/requests`, `GET /api/requests` and `GET /api/requests/{requestId}` (US-06) are now IMPLEMENTED
     in our backend, exactly as described below. Approve, reject, send (US-07), cancel and all events are still only a draft.
     Please comment on field names, status values and event names. Changing a field name in the implemented part is cheap now.
+
+    Changes since 0.4.0-draft (proposals, to be confirmed by our team and by you):
+    - Duplicate handling for `POST /api/requests`: the same `source` + `sourceReference` with an identical payload returns 200 with the existing
+      request (safe retry). The same pair with a different payload is proposed to return 409 with the existing request ID. A new request
+      for the same vacancy needs a new `sourceReference`, allowed once the earlier one is REJECTED or CANCELLED.
+    - New `POST /api/requests/{requestId}/cancel` (reason required), so Groups 1 and 3 can withdraw a request that is not yet fulfilled.
+    - Status events carry `eventId`, `occurredAt` and a per-request `version` counter, so receivers can ignore old or repeated events.
+      `source` and `sourceReference` are always present in them.
+    - Authentication between services is the header `X-API-Key` (a key per calling group). `X-User-Role` is only for local stand-ins.
+    - `roleId` is a UUID from `GET /api/catalogue` (which also lists the skills per role). Role IDs differ per environment.
 
     Changes since 0.3.0-draft (all additive, nothing was renamed):
     - The answer (`Request`) also contains `roleName`, `categoryName` and `createdBy`.
@@ -24,8 +34,9 @@ info:
     - Group 3 receives the event `ExternalExpertPlanned` (details are part of US-11).
 
     Conventions: JSON, camelCase field names (same as Group 7), dates in ISO 8601 (YYYY-MM-DD), timestamps in UTC.
-    IDs: our own request IDs are UUIDs. `supplierId`, `contractId` (framework contract, for example fc-2027) and `roleId` are text IDs shared with
-    Group 7 (sup-01, fc-2027, role-backend). We never change them.
+    IDs: our own request IDs are UUIDs. `supplierId` and `contractId` (framework contract) are text IDs of Group 7 (sup-01, fc-2027). `roleId` is a UUID from our catalogue
+    (for example 7c1f2a6e-3b4d-4e5f-8a9b-0c1d2e3f4a5b); Group 7 agreed to take role IDs from it. We never change an ID. Role IDs are created per
+    environment, so read `GET /api/catalogue` of the environment you integrate with.
     `roleId` and `seniorityLevel` come from our catalogue: `GET /api/catalogue` (see openapi.json).
     Authentication between services is still to be agreed (API key or token). The Sprint 1 stand-in is the header `X-User-Role`.
 
@@ -270,6 +281,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /api/requests/{requestId}/cancel:
+    post:
+      tags: [Requests]
+      operationId: cancelRequest
+      summary: Cancel a request that is not fulfilled yet (proposal)
+      description: Proposal, not implemented yet. Allowed from DRAFT, APPROVED and SENT. Sends the event `RequestStatusChanged` with status CANCELLED.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: Request cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '409':
+          description: Request is already fulfilled, rejected or cancelled
           content:
             application/json:
               schema:
@@ -345,7 +385,7 @@ components:
           description: vacancyId (Group 1) or capacity-gap ID (Group 3). Mandatory unless source is MANUAL. Blank counts as missing.
         roleId:
           type: string
-          description: Role ID from GET /api/catalogue, shared with Group 7 (for example role-backend). Format still to be agreed, see x-open-questions.
+          description: Role ID (UUID) from GET /api/catalogue of the same environment. Shared with Groups 1, 3 and 7.
         seniorityLevel:
           $ref: '#/components/schemas/SeniorityLevel'
         startDate:
@@ -433,6 +473,9 @@ components:
         occurredAt:
           type: string
           format: date-time
+        version:
+          type: integer
+          description: Proposal. Counts up per request with every status change. Ignore an event whose version is lower than the one you already hold.
 
     RequestStatusChangedEvent:
       allOf:
@@ -513,7 +556,7 @@ x-open-questions:
       OfferSubmitted: please send us an example of `data`. We need offerId, requestId, supplierId, contractId, expertId, dailyRate and travelSurcharge.
       We will subscribe with POST /webhooks (eventTypes OfferSubmitted). Which fields identify an expert, and is `exp-017` the ID we should show to the Hiring Manager?
   - group: 7
-    question: Authentication between our services (API key or token)? And roleId format. We use IDs like role-backend as yours if you agree (our catalogue would take over your IDs).
+    question: Authentication between our services (API key or token)? The roleId format is settled, it is a UUID from our catalogue.
   - group: all
     question: Do events go through a message broker or as HTTP calls (webhooks)? Which URL do we call for you?
 
@@ -558,7 +601,7 @@ x-group7-integration:
   example-sourcing-request:
     id: 2f9a1d4e-6b7c-4a8e-9f10-3c5d7e9b1a24
     contractId: fc-2027
-    roleId: role-backend
+    roleId: 7c1f2a6e-3b4d-4e5f-8a9b-0c1d2e3f4a5b
     seniority: SENIOR
     skills: [Java, Kafka]
     startDate: '2027-03-01'
