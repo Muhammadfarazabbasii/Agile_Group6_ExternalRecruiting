@@ -5,7 +5,7 @@ from tests.conftest import SOURCING_MANAGER
 from tests.test_requests import body, day  # noqa: F401
 from tests.test_versions import roles  # noqa: F401 (fixture)
 
-USERS = "abbasi:Secret-1:SOURCING_MANAGER;ben:p:w:d:HIRING_MANAGER;carla:Secret-3:CONTRACT_MANAGER;bad:x:NOPE"
+USERS = "abbasi:Secret-1:SOURCING_MANAGER;ben:p:w:d:HIRING_MANAGER;carla:Secret-3:CONTRACT_MANAGER;guest:Look-4:VIEWER;bad:x:NOPE"
 
 
 @pytest.fixture()
@@ -55,23 +55,35 @@ def test_wrong_login_is_refused(client, login_mode, name, password):
     assert r.status_code == 401 and r.json()["detail"] == "Wrong user name or password"
 
 
-def test_me_shows_guest_without_token_and_user_with_token(client, login_mode):
-    assert client.get("/api/auth/me").json() == {"mode": "login", "name": "Guest", "role": "VIEWER"}
+def test_me_needs_a_login_and_shows_the_user_with_token(client, login_mode):
+    r = client.get("/api/auth/me")
+    assert r.status_code == 401 and r.json()["detail"] == "Please log in"
     me = client.get("/api/auth/me", headers=bearer(client, "carla", "Secret-3")).json()
     assert me["name"] == "carla" and me["role"] == "CONTRACT_MANAGER"
 
 
-def test_guest_can_read_but_not_change(client, login_mode):
-    assert client.get("/api/catalogue").status_code == 200
-    assert client.get("/api/suppliers").status_code == 200
-    assert client.get("/api/requests").status_code == 200
-    assert client.post("/api/role-categories", json={"name": "X"}).status_code == 403
-    assert client.post("/api/suppliers", json={"name": "S"}).status_code == 403
+def test_nothing_can_be_read_without_login_but_health_is_open(client, login_mode):
+    for path in ("/api/catalogue", "/api/suppliers", "/api/requests", "/api/role-categories", "/api/audit-log"):
+        assert client.get(path).status_code == 401, path
+    assert client.post("/api/role-categories", json={"name": "X"}).status_code == 401
+    assert client.get("/health").status_code == 200
+
+
+def test_guest_user_can_read_but_not_change(client, login_mode):
+    guest = bearer(client, "guest", "Look-4")
+    me = client.get("/api/auth/me", headers=guest).json()
+    assert me["name"] == "guest" and me["role"] == "VIEWER"
+    assert client.get("/api/catalogue", headers=guest).status_code == 200
+    assert client.get("/api/suppliers", headers=guest).status_code == 200
+    assert client.get("/api/requests", headers=guest).status_code == 200
+    assert client.post("/api/role-categories", json={"name": "X"}, headers=guest).status_code == 403
+    assert client.post("/api/suppliers", json={"name": "S"}, headers=guest).status_code == 403
+    assert client.post("/api/requests", json={}, headers=guest).status_code == 403
 
 
 def test_headers_of_the_dev_mode_are_ignored_in_login_mode(client, login_mode):
     r = client.post("/api/role-categories", json={"name": "X"}, headers=SOURCING_MANAGER)
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 def test_sourcing_manager_with_token_can_change(client, login_mode):
@@ -116,10 +128,10 @@ def test_intake_key_lets_groups_1_and_3_create_requests_only(client, roles, logi
     r = client.post("/api/requests", json=body(roles, source="GROUP1_VACANCY", sourceReference="vac-1"), headers=key)
     assert r.status_code == 201 and r.json()["createdBy"] == "intake-api"
     assert client.post("/api/role-categories", json={"name": "X"}, headers=key).status_code == 403
-    assert client.post("/api/requests", json=body(roles), headers={"X-API-Key": "wrong"}).status_code == 403
+    assert client.post("/api/requests", json=body(roles), headers={"X-API-Key": "wrong"}).status_code == 401
 
 
 def test_intake_key_does_nothing_when_it_is_not_configured(client, roles, login_mode, monkeypatch):
     monkeypatch.delenv("INTAKE_API_KEY")
-    assert client.post("/api/requests", json=body(roles), headers={"X-API-Key": ""}).status_code == 403
-    assert client.post("/api/requests", json=body(roles), headers={"X-API-Key": "intake-key-1"}).status_code == 403
+    assert client.post("/api/requests", json=body(roles), headers={"X-API-Key": ""}).status_code == 401
+    assert client.post("/api/requests", json=body(roles), headers={"X-API-Key": "intake-key-1"}).status_code == 401

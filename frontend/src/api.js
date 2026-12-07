@@ -45,7 +45,7 @@ async function request(path, options = {}) {
     },
   });
   if (res.status === 401 && token && path !== "/api/auth/login") {
-    // The login ran out (12 hours) or is not valid any more: go back to the guest view.
+    // The login ran out (12 hours) or is not valid any more: go back to the login page.
     setToken(null);
     window.location.reload();
   }
@@ -58,7 +58,9 @@ async function request(path, options = {}) {
     } catch {
       // response had no JSON body, keep the default message
     }
-    throw new Error(message);
+    const err = new Error(message);
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
