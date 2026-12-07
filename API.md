@@ -9,7 +9,7 @@ Approve, reject, send (US-07) and the events are still a draft, see `openapi-dra
 
 ## Who may call what
 
-Reading is open to everyone. Changing catalogue, suppliers, contracts, versions and rates needs the header `X-User-Role: SOURCING_MANAGER`. **Creating requests needs `X-User-Role: HIRING_MANAGER`** (also for the calls of Groups 1 and 3). `X-User-Name: <name>` goes into the audit trail.
+Reading is open to everyone. Changing catalogue, suppliers, contracts, versions and rates needs the header `X-User-Role: SOURCING_MANAGER`. **Creating requests needs `X-User-Role: HIRING_MANAGER`**; approving, rejecting and sending needs `SOURCING_MANAGER` (also for the calls of Groups 1 and 3). `X-User-Name: <name>` goes into the audit trail.
 This is a development stand-in, real authentication follows (API key or token, still to be agreed with the groups). Wrong role gives `403`, an unknown role `401`.
 
 ## For other groups (read only)
@@ -39,7 +39,7 @@ Example `GET /api/catalogue`:
 
 ## Requests (US-06)
 
-A request asks for one external expert: role, level, period, volume and the day by which suppliers must answer. It is saved with status `DRAFT`. Approving and sending it to suppliers is US-07.
+A request asks for one external expert: role, level, period, volume and the day by which suppliers must answer. It is saved with status `DRAFT`. Approving and sending it to suppliers is US-07 (next section).
 
 | Method | Path | Notes |
 |---|---|---|
@@ -119,6 +119,28 @@ Answer (`201`; the same call again gives `200` and the same `requestId`):
 Status values: `DRAFT` (created), `APPROVED`, `REJECTED`, `SENT`, `ORDERED`, `CANCELLED`. Only `DRAFT` is set in US-06, the others follow in US-07 and later. Mapping for Group 1: DRAFT and APPROVED = RECEIVED, SENT = SOURCING, ORDERED = FILLED.
 Every created request is written to the audit trail (entity `request`, action `CREATE`). A repeated intake call writes nothing.
 Error format as everywhere: `{"detail": "..."}`. For `422` the detail is a list with one entry per wrong field.
+
+## Approve and send (US-07)
+
+Status flow: `DRAFT` -> `APPROVED` -> `SENT`, or `DRAFT` -> `REJECTED`. Approve, reject and send are for the **Sourcing Manager** only (`403` for others). A request that is not `DRAFT` cannot be approved or rejected, a request that is not `APPROVED` cannot be sent (`409`). Once it is `APPROVED`, `REJECTED` or `SENT`, it cannot be edited any more.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/requests/{id}/approve` | DRAFT -> APPROVED. Stores who approved and when (`approvedBy`, `approvedAt`) |
+| POST | `/api/requests/{id}/reject` | Body `{"reason": "..."}` (required). DRAFT -> REJECTED, reason in `rejectionReason` |
+| GET | `/api/requests/{id}/suppliers` | Every supplier with `selectable` true/false. If true: `contractReference`, `contractVersionId`, `contractVersionNumber`, `maxDailyRate`, `currency`. If false: `reason` (for example "Framework contract has expired", "No ACTIVE contract version", "No maximum daily rate for this role and level"). Suitable ones first |
+| POST | `/api/requests/{id}/send` | Body `{"supplierIds": ["sup-01", ...]}`. All must be suitable, else `422` (names every supplier and the reason) and nothing is sent. The contract version and rate of each supplier are stored (`dispatches` in the answer). Then Group 7 gets `POST /sourcing-requests` once per supplier. If Group 7 refuses or cannot be reached: `502`, nothing stored, the request stays APPROVED |
+| PATCH | `/api/requests/{id}` | Hiring Manager changes a DRAFT (startDate, endDate, volumePersonDays, responseDeadline, team, hiringManager, departmentId, onsite). `409` when it is not DRAFT any more |
+| GET | `/api/events?after_id=0&event_type=RequestSent` | The events we published, oldest first. Store the last `id` you processed and pass it as `after_id` |
+
+A supplier is suitable when it is active, has a framework contract valid today (US-02), the contract has an ACTIVE version (US-03) and this version has a maximum daily rate for the role and level of the request (US-04).
+
+Events (JSON, each has `eventId`, `eventType`, `occurredAt`, `version`, `requestId`; `version` counts up per request and event type):
+- `RequestStatusChanged` (to Group 1 or 3, whoever sent it): `source`, `sourceReference`, `status`, `previousStatus`, `reason` when rejected. Sent for APPROVED, REJECTED and SENT.
+- `RequestSent` (to Group 7): role, level, dates, `suppliers` with contract, contract version and rate.
+- `RequestSentKpi` (to Group 5): role, level, department, `supplierCount`, `createdAt`, `sentAt`, `secondsFromCreationToSending`.
+
+Every step is in the audit trail (entity `request`, actions APPROVE, REJECT, SEND, UPDATE).
 
 ## Role catalogue (US-01)
 

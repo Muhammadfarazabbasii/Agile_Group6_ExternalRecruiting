@@ -95,7 +95,14 @@ In the cloud the app should not use the development role switch. Add these in Az
 | `SEED_CATALOGUE` | `true` | Adds the 5 categories, 22 roles and 5 skills per role if they are missing. Changes nothing that exists. Can stay on |
 
 Notes:
-- Other groups open the address without logging in and see everything read-only (the audit trail stays for the Sourcing Manager).
+- Nobody sees anything without a login. Give the other groups the **guest** login (role VIEWER): they see everything and change nothing. The audit trail stays for the Sourcing Manager.
 - The login lasts 12 hours. A password change = change `APP_USERS` and restart; old tokens stay valid until they expire unless `SECRET_KEY` is changed too.
 - Passwords are stored as app settings in Azure, not in the code or in GitHub. Do not write them in chats.
 - Locally nothing changes: without `AUTH_MODE` the role switch of the development mode is used.
+
+### US-07 (approve and send): what to know for the cloud
+
+- **New tables** (`request_workflow`, `request_dispatch`, `event_outbox`) are created at the first start by the app itself. No SQL needed, nothing in existing tables changes.
+- **Group 7 call:** when a request is sent, the app calls `POST <GROUP7_BASE_URL>/sourcing-requests`. With `ENABLE_GROUP7_SUPPLIERS=true` and no `GROUP7_BASE_URL` this is our own stand-in (`/group7-suppliers/docs` shows what it received: `GET /group7-suppliers/api/v1/sourcing-requests`).
+- **Events** are always stored and can be read with `GET /api/events`. Optional webhook addresses (the event is also posted there; a failing receiver never stops the send): `GROUP1_EVENT_URL`, `GROUP3_EVENT_URL` (status changes of their requests), `GROUP5_EVENT_URL` (KPI event), `GROUP7_EVENT_URL` (RequestSent). Leave them out until the groups give an address.
+- **Start catalogue in the audit trail:** with `SEED_CATALOGUE=true` every category and role that has no audit entry gets one `CREATE` entry under the name `abbasi` (change with `SEED_ACTOR`), also the ones added before. Nothing is written twice.

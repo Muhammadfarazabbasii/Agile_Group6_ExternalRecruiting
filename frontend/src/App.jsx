@@ -6,8 +6,8 @@ import Suppliers from "./pages/Suppliers.jsx";
 import LoginPage from "./LoginPage.jsx";
 
 const USERS = {
-  SOURCING_MANAGER: { name: "Abbasi", role: "SOURCING_MANAGER", label: "Sourcing Manager (can edit)" },
-  HIRING_MANAGER: { name: "Ben", role: "HIRING_MANAGER", label: "Hiring Manager (can create requests)" },
+  SOURCING_MANAGER: { name: "abbasi", role: "SOURCING_MANAGER", label: "Sourcing Manager (can edit)" },
+  HIRING_MANAGER: { name: "abbasi", role: "HIRING_MANAGER", label: "Hiring Manager (can create requests)" },
 };
 
 // One tab per feature. A new story adds a page file and one line here.
@@ -69,9 +69,15 @@ export default function App() {
   return (
     <div className="page">
       <header>
-        <div>
-          <h1>External Recruiting</h1>
-          <p className="muted">Group 6 · Sprint 2</p>
+        <div className="brand">
+          <svg className="brand-logo" width="44" height="44" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="20" fill="#14a3a8" />
+            <path d="M10 21 20 12l10 9v9H23v-6h-6v6H10z" fill="#e8fbfb" />
+          </svg>
+          <div>
+            <h1>GHAR · External Recruiting</h1>
+            <p className="muted">Group 6 · Sprint 2</p>
+          </div>
         </div>
         {devMode ? (
           <label className="user-switch">

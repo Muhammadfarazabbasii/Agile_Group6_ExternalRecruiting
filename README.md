@@ -157,6 +157,8 @@ backend/app/
   routers/catalogue.py    US-01 endpoints
   routers/suppliers.py    US-02 endpoints
   routers/group7.py       US-02 preview and take-over from Group 7
+  routers/request_flow.py US-07 approve, reject, supplier check, send, edit of a DRAFT, events list
+  events.py               events (outbox table + optional webhook)
   routers/versions.py     US-03 endpoints: versions, bulk rates, status, comparison
   routers/rates.py        US-04 endpoints: single rate create, read, change, delete and the max-rate lookup
   routers/requests.py     US-06 endpoints: create (also the intake for Groups 1 and 3), list, read, rate overview
@@ -340,3 +342,24 @@ Still open: `/sourcing-requests` and the `RequestSent` event. Group 7 is waiting
 - **Skills:** every role has a list of skills (start catalogue: 5 per role, 22 roles in 5 categories, see `backend/app/seed_catalogue.py`). `GET /api/catalogue` returns them with the roles, `PUT /api/roles/{id}/skills` replaces the list (Sourcing Manager). In the request form the skills are a drop-down with check boxes and **at least one must be chosen** when the role has a list. The API refuses skills that are not on the list (422, with the allowed ones). Roles without a list keep free text.
 - **Login:** `AUTH_MODE=login` turns on user name and password (`POST /api/auth/login`, token valid 12 hours). Users come from `APP_USERS` (Sourcing Manager edits, Hiring Manager creates requests, guest user VIEWER only reads); without a login the full-screen login page "GHAR" is shown and the API answers 401. Groups 1 and 3 can create requests with `X-API-Key` if `INTAKE_API_KEY` is set. Without `AUTH_MODE` the role switch for local work stays. Details in `DEPLOY.md`.
 - 310 tests (login, tokens, guest user, API key, skills, start catalogue).
+
+
+## US-07: approve and send a request to suppliers
+
+| Acceptance criterion | Where it is done |
+|---|---|
+| Sourcing Manager approves or rejects a DRAFT request | `POST /api/requests/{id}/approve` and `/reject` (`request_flow.py`); screen: tab Requests, button Review |
+| Only suppliers with an ACTIVE contract version and a rate for role and level can be chosen | `check_supplier` in `request_flow.py` (uses `contract_rules.py` from US-02); `GET /api/requests/{id}/suppliers`; the screen disables the others and shows the reason |
+| The request stores the contract version at the time of sending | table `request_dispatch` (version id, version number, rate per supplier), shown in the answer as `dispatches` and on the screen under "Sent to" |
+| Status flow DRAFT, APPROVED, SENT | `change_status` in `request_flow.py`, shown as 3 steps on the screen |
+| Request Sent event and API call to Group 7 | `POST <GROUP7_BASE_URL>/sourcing-requests` once per supplier (`group7_client.py`) and event `RequestSent` (`events.py`) |
+| Sent requests cannot be edited | `PATCH /api/requests/{id}` answers 409 for every status except DRAFT; there is no other way to change a request |
+| KPI event for Group 5 | event `RequestSentKpi` (`GET /api/events` or webhook `GROUP5_EVENT_URL`) |
+| Role permissions tested | `tests/test_request_flow.py` (28 tests): Hiring Manager, guest and Contract Manager get 403 |
+
+Decisions the team must confirm (made by the AI assistant as a proposal):
+- If Group 7 refuses one of the calls, **nothing** is stored and the request stays APPROVED (all or nothing). A second try sends the request again, so Group 7 should ignore a request id it already has.
+- Extra fields sent to Group 7 beside their `SourcingRequest`: `supplierId`, `contractVersionId`, `responseDeadline`, `volumePersonDays`, `maxDailyRate`, `currency`. To be confirmed with Group 7.
+- Events are stored in our database and can be polled with `GET /api/events`. Webhook or broker is still open with Group 1 and Group 5 (see the interface draft, 0.6.0-draft).
+- The Hiring Manager may edit a DRAFT (`PATCH`), there is no screen for it yet.
+- 340 tests in total.

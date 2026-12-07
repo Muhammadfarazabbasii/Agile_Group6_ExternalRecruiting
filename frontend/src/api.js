@@ -88,6 +88,11 @@ export const api = {
   catalogue: () => request("/api/catalogue"),
   requests: () => request("/api/requests"),
   createRequest: (body) => post("/api/requests", body),
+  // US-07 approve, reject and send
+  approveRequest: (id) => post(`/api/requests/${id}/approve`),
+  rejectRequest: (id, reason) => post(`/api/requests/${id}/reject`, { reason }),
+  requestSuppliers: (id) => request(`/api/requests/${id}/suppliers`),
+  sendRequest: (id, supplierIds) => post(`/api/requests/${id}/send`, { supplierIds }),
   rateOverview: (roleId, seniority) =>
     request(`/api/rate-overview?role_id=${encodeURIComponent(roleId)}&seniority=${encodeURIComponent(seniority)}`),
 
