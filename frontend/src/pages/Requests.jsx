@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import RequestDetail from "./RequestDetail.jsx";
 
 // US-06 page: the Hiring Manager creates a request for an external expert.
 // Role category, role and level come from the catalogue. After role and level are chosen, the maximum daily rate
-// of the active contract versions is shown. The request is saved as DRAFT. Approving and sending is US-07.
+// of the active contract versions is shown. The request is saved as DRAFT. Approving and sending is US-07 (RequestDetail).
 
 const EMPTY = {
   categoryId: "",
@@ -47,6 +48,7 @@ function validate(f, roleSkills) {
 }
 
 export default function Requests({ userKey }) {
+  const canApprove = userKey === "SOURCING_MANAGER";
   const canCreate = userKey === "HIRING_MANAGER";
   const [catalogue, setCatalogue] = useState(null);
   const [requests, setRequests] = useState([]);
@@ -58,6 +60,7 @@ export default function Requests({ userKey }) {
   const [overview, setOverview] = useState(null);
   const [overviewError, setOverviewError] = useState("");
   const latest = useRef(0);
+  const [openId, setOpenId] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -273,8 +276,23 @@ export default function Requests({ userKey }) {
         )}
       </section>
 
+      {openId && requests.some((r) => r.requestId === openId) && (
+        <RequestDetail
+          request={requests.find((r) => r.requestId === openId)}
+          canApprove={canApprove}
+          onChanged={load}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+
       <section className="card">
         <h2>Requests</h2>
+        {canApprove && requests.some((r) => r.status === "DRAFT" || r.status === "APPROVED") && (
+          <div className="banner banner-info">
+            {requests.filter((r) => r.status === "DRAFT").length} request(s) wait for your approval,{" "}
+            {requests.filter((r) => r.status === "APPROVED").length} approved request(s) can be sent to suppliers. Click Review or Send.
+          </div>
+        )}
         {requests.length === 0 ? (
           <div className="empty">
             <strong>No requests yet.</strong>
@@ -293,6 +311,7 @@ export default function Requests({ userKey }) {
                   <th>Offers due</th>
                   <th>Source</th>
                   <th>Status</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -311,6 +330,11 @@ export default function Requests({ userKey }) {
                       {r.sourceReference && <span className="muted"> {r.sourceReference}</span>}
                     </td>
                     <td><span className={`pill st-${r.status.toLowerCase()}`}>{r.status}</span></td>
+                    <td className="actions">
+                      <button type="button" className={canApprove && (r.status === "DRAFT" || r.status === "APPROVED") ? "primary" : ""} onClick={() => { setOpenId(r.requestId); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                        {canApprove && r.status === "DRAFT" ? "Review" : canApprove && r.status === "APPROVED" ? "Send" : "Open"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -211,3 +211,59 @@ class ExternalRequest(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
     role: Mapped[Role] = relationship()
+    workflow: Mapped["RequestWorkflow | None"] = relationship(back_populates="request", uselist=False, cascade="all, delete-orphan")
+    dispatches: Mapped[list["RequestDispatch"]] = relationship(
+        back_populates="request", cascade="all, delete-orphan", order_by="RequestDispatch.supplier_name"
+    )
+
+
+class RequestWorkflow(Base):
+    """US-07: who approved and who sent a request, and when. One row per request, created at the first approval.
+    A separate table, so the existing table external_request needs no new columns (the cloud database has no migrations)."""
+
+    __tablename__ = "request_workflow"
+
+    request_id: Mapped[str] = mapped_column(ForeignKey("external_request.id"), primary_key=True)
+    approved_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    request: Mapped[ExternalRequest] = relationship(back_populates="workflow")
+
+
+class RequestDispatch(Base):
+    """US-07: one supplier that received the request. Stores the contract version that was ACTIVE at the time of sending
+    (and its rate), so it can still be seen later when the contract moves on to a new version."""
+
+    __tablename__ = "request_dispatch"
+    __table_args__ = (UniqueConstraint("request_id", "supplier_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    request_id: Mapped[str] = mapped_column(ForeignKey("external_request.id"))
+    supplier_id: Mapped[str] = mapped_column(ForeignKey("supplier.id"))
+    supplier_name: Mapped[str] = mapped_column(String(200))
+    contract_reference: Mapped[str] = mapped_column(String(100))
+    contract_version_id: Mapped[str] = mapped_column(ForeignKey("contract_version.id"))
+    contract_version_number: Mapped[int] = mapped_column(Integer)
+    max_daily_rate: Mapped[float] = mapped_column(Numeric(10, 2, asdecimal=False))
+    currency: Mapped[str] = mapped_column(String(3))
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    request: Mapped[ExternalRequest] = relationship(back_populates="dispatches")
+
+
+class EventOutbox(Base):
+    """US-07: events we publish (RequestStatusChanged, RequestSent, RequestSentKpi). Every event is stored here first, so
+    nothing is lost; other groups can read them with GET /api/events. If a webhook address is set for the receiver, we also
+    post the event there (`delivery` says how that went)."""
+
+    __tablename__ = "event_outbox"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_id: Mapped[str] = mapped_column(String(36), unique=True, default=new_id)
+    event_type: Mapped[str] = mapped_column(String(50))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    request_id: Mapped[str] = mapped_column(String(36))
+    payload: Mapped[dict] = mapped_column(JSON)
+    delivery: Mapped[dict] = mapped_column(JSON, default=dict)  # receiver -> "stored only", "delivered" or "failed: reason"

@@ -5,11 +5,17 @@ Added at every start when the environment variable SEED_CATALOGUE=true (see main
 Later changes are made in the app (roles) or with PUT /api/roles/{id}/skills (skills). The skill lists are a first
 proposal of the AI assistant and have to be checked by the team.
 """
+import os
+
 from sqlalchemy import select
 
+from .audit import log
+from .auth import User
 from .database import Base, SessionLocal, engine
-from .models import Role, RoleCategory, RoleSkill
+from .models import AuditLog, Role, RoleCategory, RoleSkill
 from .seed import seed
+
+SEED_ACTOR = "abbasi"  # entries of the start catalogue are written in the audit trail under this name (env SEED_ACTOR changes it)
 
 CATALOGUE: dict[str, dict[str, list[str]]] = {
     "Development": {
@@ -47,11 +53,17 @@ CATALOGUE: dict[str, dict[str, list[str]]] = {
 }
 
 
+def _has_entry(db, entity: str, entity_id: str, action: str) -> bool:
+    return db.scalar(select(AuditLog.id).where(AuditLog.entity == entity, AuditLog.entity_id == entity_id, AuditLog.action == action)) is not None
+
+
 def seed_catalogue() -> bool:
     """Adds what is missing, never deletes or changes anything that exists (safe to run at every start).
     Categories and roles are matched by name (upper/lower case does not matter). Skills are only written for a role
-    that has none yet. Returns True if something was written."""
+    that has none yet. Every category and role without a CREATE entry in the audit trail gets one (also those that were added
+    before), written under the name abbasi, and a role with skills gets an UPDATE_SKILLS entry. Returns True if something was written."""
     changed = False
+    actor = User(name=os.getenv("SEED_ACTOR", "").strip() or SEED_ACTOR, role="SOURCING_MANAGER")
     with SessionLocal() as db:
         for category_name, roles in CATALOGUE.items():
             category = next((c for c in db.scalars(select(RoleCategory)).all() if c.name.lower() == category_name.lower()), None)
@@ -70,6 +82,13 @@ def seed_catalogue() -> bool:
                 if not role.skills:
                     role.skills = [RoleSkill(name=name) for name in skills]
                     changed = True
+                    log(db, actor, "role", role.id, "UPDATE_SKILLS", f"skills of '{role.name}': none -> {', '.join(skills)}")
+                if not _has_entry(db, "role", role.id, "CREATE"):
+                    log(db, actor, "role", role.id, "CREATE", f"name={role.name}, category={category.name}")
+                    changed = True
+            if not _has_entry(db, "role_category", category.id, "CREATE"):
+                log(db, actor, "role_category", category.id, "CREATE", f"name={category.name}")
+                changed = True
         db.commit()
     return changed
 

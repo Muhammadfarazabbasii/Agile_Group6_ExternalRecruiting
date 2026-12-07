@@ -3,10 +3,11 @@ import { api, loadToken, setToken, setUser } from "./api.js";
 import Catalogue from "./pages/Catalogue.jsx";
 import Requests from "./pages/Requests.jsx";
 import Suppliers from "./pages/Suppliers.jsx";
+import LoginPage from "./LoginPage.jsx";
 
 const USERS = {
-  SOURCING_MANAGER: { name: "Abbasi", role: "SOURCING_MANAGER", label: "Sourcing Manager (can edit)" },
-  HIRING_MANAGER: { name: "Ben", role: "HIRING_MANAGER", label: "Hiring Manager (can create requests)" },
+  SOURCING_MANAGER: { name: "abbasi", role: "SOURCING_MANAGER", label: "Sourcing Manager (can edit)" },
+  HIRING_MANAGER: { name: "abbasi", role: "HIRING_MANAGER", label: "Hiring Manager (can create requests)" },
 };
 
 // One tab per feature. A new story adds a page file and one line here.
@@ -37,11 +38,19 @@ export default function App() {
 
   useEffect(() => {
     loadToken();
-    api.me().then(setSession).catch((e) => setStartError(e.message === "Failed to fetch" ? "Cannot reach the backend." : e.message));
+    api
+      .me()
+      .then(setSession)
+      .catch((e) => {
+        if (e.status === 401) setSession({ mode: "login", name: "", role: null }); // not logged in: show the login page
+        else setStartError(e.message === "Failed to fetch" ? "Cannot reach the backend." : e.message);
+      });
   }, []);
 
   if (startError) return <div className="page"><div className="error" role="alert">{startError}</div></div>;
   if (!session) return <div className="page"><p className="muted">Loading...</p></div>;
+
+  if (session.mode === "login" && !session.role) return <LoginPage onLoggedIn={(s) => setSession(s)} />;
 
   const devMode = session.mode === "dev";
   const userKey = devMode ? devKey : session.role;
@@ -60,9 +69,15 @@ export default function App() {
   return (
     <div className="page">
       <header>
-        <div>
-          <h1>External Recruiting</h1>
-          <p className="muted">Group 6 · Sprint 2</p>
+        <div className="brand">
+          <svg className="brand-logo" width="44" height="44" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="20" fill="#14a3a8" />
+            <path d="M10 21 20 12l10 9v9H23v-6h-6v6H10z" fill="#e8fbfb" />
+          </svg>
+          <div>
+            <h1>GHAR · External Recruiting</h1>
+            <p className="muted">Group 6 · Sprint 2</p>
+          </div>
         </div>
         {devMode ? (
           <label className="user-switch">
@@ -75,8 +90,6 @@ export default function App() {
               ))}
             </select>
           </label>
-        ) : session.role === "VIEWER" ? (
-          <LoginForm onLoggedIn={(s) => setSession(s)} />
         ) : (
           <div className="session">
             <span>
@@ -103,54 +116,12 @@ export default function App() {
         ))}
       </nav>
 
-      {userKey === "VIEWER" && (
-        <div className="info">You are looking at the data as a guest. Only Group 6 can log in and change it.</div>
-      )}
+      {userKey === "VIEWER" && <div className="info">You are logged in as a guest. You can look at everything but not change anything.</div>}
       {!canEdit && userKey !== "VIEWER" && active.key !== "requests" && (
         <div className="info">You can look at the data, but only a Sourcing Manager can change it.</div>
       )}
 
       <Page userKey={userKey} canEdit={canEdit} />
     </div>
-  );
-}
-
-// Login of the cloud version. Other groups do not log in: they see everything read-only as guests.
-function LoginForm({ onLoggedIn }) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event) {
-    event.preventDefault();
-    if (!username.trim() || !password) {
-      setError("Enter user name and password.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const result = await api.login(username.trim(), password);
-      setToken(result.token);
-      onLoggedIn({ mode: result.mode, name: result.name, role: result.role });
-    } catch (e) {
-      setError(e.message);
-    }
-    setBusy(false);
-  }
-
-  return (
-    <form className="login-form" onSubmit={submit} aria-label="Log in">
-      <label>
-        User name
-        <input type="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
-      </label>
-      <label>
-        Password
-        <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      </label>
-      <button type="submit" className="primary" disabled={busy}>{busy ? "..." : "Log in"}</button>
-      {error && <div className="error" role="alert">{error}</div>}
-    </form>
   );
 }

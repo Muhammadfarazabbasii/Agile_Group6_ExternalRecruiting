@@ -45,7 +45,7 @@ async function request(path, options = {}) {
     },
   });
   if (res.status === 401 && token && path !== "/api/auth/login") {
-    // The login ran out (12 hours) or is not valid any more: go back to the guest view.
+    // The login ran out (12 hours) or is not valid any more: go back to the login page.
     setToken(null);
     window.location.reload();
   }
@@ -58,7 +58,9 @@ async function request(path, options = {}) {
     } catch {
       // response had no JSON body, keep the default message
     }
-    throw new Error(message);
+    const err = new Error(message);
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
@@ -86,6 +88,11 @@ export const api = {
   catalogue: () => request("/api/catalogue"),
   requests: () => request("/api/requests"),
   createRequest: (body) => post("/api/requests", body),
+  // US-07 approve, reject and send
+  approveRequest: (id) => post(`/api/requests/${id}/approve`),
+  rejectRequest: (id, reason) => post(`/api/requests/${id}/reject`, { reason }),
+  requestSuppliers: (id) => request(`/api/requests/${id}/suppliers`),
+  sendRequest: (id, supplierIds) => post(`/api/requests/${id}/send`, { supplierIds }),
   rateOverview: (roleId, seniority) =>
     request(`/api/rate-overview?role_id=${encodeURIComponent(roleId)}&seniority=${encodeURIComponent(seniority)}`),
 

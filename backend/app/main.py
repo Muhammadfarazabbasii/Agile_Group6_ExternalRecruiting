@@ -2,12 +2,13 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from .auth import current_user
 from .database import Base, engine
-from .routers import auth_routes, catalogue, group7, rates, requests, suppliers, versions
+from .routers import auth_routes, catalogue, group7, rates, request_flow, requests, suppliers, versions
 from .seed import seed
 from .seed_catalogue import seed_catalogue
 
@@ -46,12 +47,13 @@ app.add_middleware(
 )
 
 app.include_router(auth_routes.router)
-app.include_router(catalogue.router)
-app.include_router(suppliers.router)
-app.include_router(group7.router)
-app.include_router(versions.router)
-app.include_router(rates.router)
-app.include_router(requests.router)
+app.include_router(catalogue.router, dependencies=[Depends(current_user)])
+app.include_router(suppliers.router, dependencies=[Depends(current_user)])
+app.include_router(group7.router, dependencies=[Depends(current_user)])
+app.include_router(versions.router, dependencies=[Depends(current_user)])
+app.include_router(rates.router, dependencies=[Depends(current_user)])
+app.include_router(requests.router, dependencies=[Depends(current_user)])
+app.include_router(request_flow.router, dependencies=[Depends(current_user)])
 
 
 @app.get("/health", tags=["Operations"])

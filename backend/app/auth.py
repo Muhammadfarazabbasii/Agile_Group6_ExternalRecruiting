@@ -8,7 +8,8 @@ Two modes, set with the environment variable AUTH_MODE:
   signed token they get as "Authorization: Bearer <token>". The headers X-User-Role and X-User-Name are ignored.
   - Users come from APP_USERS, for example  "abbasi:Pw1:SOURCING_MANAGER;ben:Pw2:HIRING_MANAGER".
   - The token is signed with SECRET_KEY and valid for 12 hours.
-  - Without a token the caller is a guest (role VIEWER): reading is allowed, changing is not.
+  - Without a token nothing can be read (401): everybody logs in first. The guest user (role VIEWER, for example
+    "guest:Pw3:VIEWER") may read everything and change nothing.
   - Groups 1 and 3 can create requests with the header X-API-Key if INTAKE_API_KEY is set (role HIRING_MANAGER).
 """
 import base64
@@ -26,8 +27,8 @@ SOURCING_MANAGER = "SOURCING_MANAGER"
 HIRING_MANAGER = "HIRING_MANAGER"
 CONTRACT_MANAGER = "CONTRACT_MANAGER"
 VIEWER = "VIEWER"
-LOGIN_ROLES = {SOURCING_MANAGER, HIRING_MANAGER, CONTRACT_MANAGER}
-VALID_ROLES = LOGIN_ROLES | {VIEWER}
+LOGIN_ROLES = {SOURCING_MANAGER, HIRING_MANAGER, CONTRACT_MANAGER, VIEWER}
+VALID_ROLES = LOGIN_ROLES
 TOKEN_SECONDS = 12 * 3600
 
 _fallback_secret = secrets.token_hex(32)  # only used if SECRET_KEY is missing: tokens then end with every restart
@@ -120,7 +121,7 @@ def current_user(
     key = os.getenv("INTAKE_API_KEY", "")
     if x_api_key and key and hmac.compare_digest(x_api_key.encode(), key.encode()):
         return User(name="intake-api", role=HIRING_MANAGER)
-    return User(name="Guest", role=VIEWER)
+    raise HTTPException(status_code=401, detail="Please log in")
 
 
 def require_sourcing_manager(user: User = Depends(current_user)) -> User:
