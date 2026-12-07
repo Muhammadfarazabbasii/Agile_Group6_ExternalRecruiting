@@ -201,8 +201,6 @@ p.rate-box { border-style: dashed; background: #fbfbfc; border-color: var(--bord
 .lp-button { margin-top: 16px; height: 50px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 700; color: #fff; cursor: pointer; background: linear-gradient(90deg, #0d9aa9, #11a89a); }
 .lp-button:disabled { opacity: 0.6; cursor: wait; }
 .lp-foot { position: absolute; bottom: 22px; font-size: 13px; color: #9aa6aa; }
-<<<<<<< HEAD
-=======
 
 /* ======== App theme after login: dark teal, same look as the login page ======== */
 :root {
@@ -289,4 +287,3 @@ table input[type="checkbox"], .detail input[type="checkbox"] { min-width: 0; wid
 
 /* Category rows in the rate grid: light band, so the text must be dark */
 table.rate-grid tr.rate-group th { background: #e3f1f0; color: #031417; }
->>>>>>> main

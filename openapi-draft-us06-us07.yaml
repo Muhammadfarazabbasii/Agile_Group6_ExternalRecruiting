@@ -1,11 +1,7 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-<<<<<<< HEAD
-  version: 0.5.0-draft
-=======
   version: 0.6.0-draft
->>>>>>> main
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
     Status (0.6.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
