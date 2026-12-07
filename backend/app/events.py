@@ -1,0 +1,58 @@
+"""Events we publish (US-07). Every event is saved in the table event_outbox. If the receiver has a webhook address in the
+environment, the event is also posted there (best effort: a failing receiver never stops our own work).
+
+  RequestStatusChanged -> Group 1 / Group 3 (the one that sent the request): GROUP1_EVENT_URL / GROUP3_EVENT_URL
+  RequestSent          -> Group 7: GROUP7_EVENT_URL (the API call POST /sourcing-requests carries the same data)
+  RequestSentKpi       -> Group 5: GROUP5_EVENT_URL
+Without an address the event is only stored and can be read with GET /api/events.
+"""
+import os
+import uuid
+from datetime import datetime, timezone
+
+import httpx
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .models import EventOutbox
+
+RECEIVER_URLS = {
+    "group1": "GROUP1_EVENT_URL",
+    "group3": "GROUP3_EVENT_URL",
+    "group5": "GROUP5_EVENT_URL",
+    "group7": "GROUP7_EVENT_URL",
+}
+
+
+def next_version(db: Session, request_id: str, event_type: str) -> int:
+    """Counts up per request, so receivers can ignore an old or repeated event."""
+    count = db.scalar(select(func.count()).select_from(EventOutbox).where(
+        EventOutbox.request_id == request_id, EventOutbox.event_type == event_type))
+    return (count or 0) + 1
+
+
+def publish(db: Session, event_type: str, request_id: str, receivers: list[str], data: dict, transport=None) -> EventOutbox:
+    event_id = str(uuid.uuid4())
+    occurred = datetime.now(timezone.utc)
+    payload = {"eventId": event_id, "eventType": event_type, "occurredAt": occurred.isoformat(),
+               "version": next_version(db, request_id, event_type), "requestId": request_id, **data}
+    delivery = {}
+    for receiver in receivers:
+        url = os.getenv(RECEIVER_URLS[receiver], "").strip()
+        if not url:
+            delivery[receiver] = "stored only (no address set)"
+            continue
+        try:
+            kwargs = {"timeout": 3.0}
+            if transport is not None:
+                kwargs["transport"] = transport
+            with httpx.Client(**kwargs) as http:
+                http.post(url, json=payload).raise_for_status()
+            delivery[receiver] = "delivered"
+        except Exception as e:  # noqa: BLE001 - any problem is only noted, never raised
+            delivery[receiver] = f"failed: {type(e).__name__}"
+    row = EventOutbox(event_id=event_id, event_type=event_type, occurred_at=occurred, request_id=request_id,
+                      payload=payload, delivery=delivery)
+    db.add(row)
+    db.flush()
+    return row

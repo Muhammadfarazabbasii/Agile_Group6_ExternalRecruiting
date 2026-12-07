@@ -16,6 +16,7 @@ from ..contract_rules import current_contract, not_selectable_reason
 from ..database import get_db
 from ..models import ExternalRequest, Role, Supplier
 from ..schemas_requests import (
+    DispatchOut,
     RateOverviewOut,
     RequestCreate,
     RequestOut,
@@ -52,6 +53,11 @@ def request_out(item: ExternalRequest) -> RequestOut:
         created_by=item.created_by,
         created_at=item.created_at,
         updated_at=item.updated_at,
+        approved_by=item.workflow.approved_by if item.workflow else None,
+        approved_at=item.workflow.approved_at if item.workflow else None,
+        sent_by=item.workflow.sent_by if item.workflow else None,
+        sent_at=item.workflow.sent_at if item.workflow else None,
+        dispatches=[DispatchOut.model_validate(d) for d in item.dispatches],
     )
 
 

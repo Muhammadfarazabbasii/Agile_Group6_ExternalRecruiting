@@ -95,3 +95,36 @@ def test_start_catalogue_merges_into_existing_data_without_changing_it(client):
     assert len(all_roles) == 22  # the existing role was reused, not duplicated
     assert next(r for r in all_roles if r["id"] == mine["id"])["skills"] == ["Own skill"]
     assert len(client.get("/api/role-categories").json()) == 5
+
+
+def test_start_catalogue_is_written_to_the_audit_trail_as_abbasi(client):
+    from app.seed_catalogue import CATALOGUE, seed_catalogue
+
+    seed_catalogue()
+    rows = client.get("/api/audit-log?limit=500", headers=SOURCING_MANAGER).json()
+    created = [r for r in rows if r["action"] == "CREATE"]
+    assert len([r for r in created if r["entity"] == "role_category"]) == len(CATALOGUE)
+    assert len([r for r in created if r["entity"] == "role"]) == sum(len(r) for r in CATALOGUE.values())
+    assert {r["actor"] for r in rows} == {"abbasi"}
+    assert len([r for r in rows if r["action"] == "UPDATE_SKILLS"]) == sum(len(r) for r in CATALOGUE.values())
+    assert seed_catalogue() is False  # nothing is written twice
+    assert len(client.get("/api/audit-log?limit=500", headers=SOURCING_MANAGER).json()) == len(rows)
+
+
+def test_roles_added_before_get_their_missing_audit_entry_once(client):
+    from app.database import SessionLocal
+    from app.models import AuditLog, Role, RoleCategory
+    from app.seed_catalogue import seed_catalogue
+
+    with SessionLocal() as db:  # a role that exists without any audit entry, as on the old cloud database
+        category = RoleCategory(name="Development")
+        db.add(category)
+        db.flush()
+        db.add(Role(category_id=category.id, name="Backend Developer"))
+        db.commit()
+    seed_catalogue()
+    with SessionLocal() as db:
+        role = db.query(Role).filter_by(name="Backend Developer").one()
+        entries = db.query(AuditLog).filter_by(entity="role", entity_id=role.id, action="CREATE").all()
+        assert len(entries) == 1 and entries[0].actor == "abbasi"
+    assert db.query(RoleCategory).filter_by(name="Development").count() == 1

@@ -64,6 +64,22 @@ class Group7Client:
             raise Group7Error(f"Group 7 answer for {path} is not a list")
         return [x for x in data if isinstance(x, dict)]
 
+    def _post(self, path: str, body: dict) -> None:
+        kwargs = {"timeout": self.timeout}
+        if self.transport is not None:
+            kwargs["transport"] = self.transport
+        try:
+            with httpx.Client(**kwargs) as http:
+                http.post(self.base_url + path, json=body).raise_for_status()
+        except httpx.HTTPStatusError as e:
+            raise Group7Error(f"Group 7 answered {e.response.status_code} for {path}") from e
+        except httpx.HTTPError as e:
+            raise Group7Error(f"Group 7 API is not reachable at {self.base_url}") from e
+
+    def send_sourcing_request(self, body: dict) -> None:
+        """US-07: hand a request over to Group 7 (POST /sourcing-requests). Raises Group7Error if it is not accepted."""
+        self._post("/sourcing-requests", body)
+
     def list_suppliers(self) -> list[dict]:
         return self._get_list("/suppliers")
 

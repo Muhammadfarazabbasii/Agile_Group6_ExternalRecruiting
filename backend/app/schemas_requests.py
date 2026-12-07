@@ -80,6 +80,21 @@ class RequestCreate(BaseModel):
         return self
 
 
+class DispatchOut(BaseModel):
+    """US-07: a supplier that received the request, with the contract version valid when it was sent."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+
+    supplier_id: str
+    supplier_name: str
+    contract_reference: str
+    contract_version_id: str
+    contract_version_number: int
+    max_daily_rate: float
+    currency: str
+    sent_at: datetime
+
+
 class RequestOut(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
@@ -106,6 +121,11 @@ class RequestOut(BaseModel):
     created_by: str
     created_at: datetime
     updated_at: datetime
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+    sent_by: str | None = None
+    sent_at: datetime | None = None
+    dispatches: list[DispatchOut] = []
 
 
 # ---------- maximum daily rate shown while the Hiring Manager fills in the form ----------
