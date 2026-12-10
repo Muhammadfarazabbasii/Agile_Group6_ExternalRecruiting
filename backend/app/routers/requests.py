@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..audit import log
-from ..auth import User, require_hiring_manager
+from ..auth import VIEWER, User, current_user, require_hiring_manager, require_staff
 from ..contract_rules import current_contract, not_selectable_reason
 from ..database import get_db
 from ..models import ExternalRequest, Role, Supplier
@@ -59,6 +59,13 @@ def request_out(item: ExternalRequest) -> RequestOut:
         sent_at=item.workflow.sent_at if item.workflow else None,
         dispatches=[DispatchOut.model_validate(d) for d in item.dispatches],
     )
+
+
+def for_user(out: RequestOut, user: User) -> RequestOut:
+    """A guest (another group) sees the request and its status, but not which suppliers got it and at which rate."""
+    if user.role == VIEWER:
+        out.dispatches = []
+    return out
 
 
 def find_by_source(db: Session, source: str, reference: str | None) -> ExternalRequest | None:
@@ -157,27 +164,28 @@ def create_request(
 def list_requests(
     status: RequestStatus | None = None,
     source: RequestSource | None = None,
+    user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    """All requests, newest first. Filter by status or source."""
+    """All requests, newest first. Filter by status or source. Guests do not get the suppliers and rates (`dispatches`)."""
     query = select(ExternalRequest).order_by(ExternalRequest.created_at.desc(), ExternalRequest.id)
     if status is not None:
         query = query.where(ExternalRequest.status == status)
     if source is not None:
         query = query.where(ExternalRequest.source == source)
-    return [request_out(r) for r in db.scalars(query).all()]
+    return [for_user(request_out(r), user) for r in db.scalars(query).all()]
 
 
 @router.get("/requests/{request_id}", response_model=RequestOut, response_model_by_alias=True)
-def get_request(request_id: str, db: Session = Depends(get_db)):
+def get_request(request_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """One request with its current status. Groups 1 and 3 can poll this."""
     item = db.get(ExternalRequest, request_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Request not found")
-    return request_out(item)
+    return for_user(request_out(item), user)
 
 
-@router.get("/rate-overview", response_model=RateOverviewOut, tags=["Requests (US-06)"])
+@router.get("/rate-overview", response_model=RateOverviewOut, tags=["Requests (US-06)"], dependencies=[Depends(require_staff)])
 def rate_overview(
     role_id: str = Query(description="Role ID from GET /api/catalogue"),
     seniority: Seniority = Query(description="JUNIOR, SENIOR or EXPERT"),

@@ -362,4 +362,11 @@ Decisions the team must confirm (made by the AI assistant as a proposal):
 - Extra fields sent to Group 7 beside their `SourcingRequest`: `supplierId`, `contractVersionId`, `responseDeadline`, `volumePersonDays`, `maxDailyRate`, `currency`. To be confirmed with Group 7.
 - Events are stored in our database and can be polled with `GET /api/events`. Webhook or broker is still open with Group 1 and Group 5 (see the interface draft, 0.6.0-draft).
 - The Hiring Manager may edit a DRAFT (`PATCH`), there is no screen for it yet.
-- 340 tests in total.
+- 341 tests in total.
+
+
+## Arcanova design, dashboards and guests (10.12.2026)
+- Texts, name and social media links are in `frontend/src/config.js`. The logo is drawn in code (`frontend/src/Logo.jsx`, tab icon `frontend/public/arcanova-mark.svg`).
+- The tabs are Dashboard, Role Catalogue, Suppliers & Contracts and Expert Requests. The Dashboard shows other content for the Sourcing Manager (what waits for approval or sending), the Hiring Manager (own requests) and the guest (numbers only), and for everybody the workflow and the approval hierarchy.
+- Guests (the other groups) do not see Suppliers & Contracts. The backend refuses these calls for them (`require_staff` in `auth.py`), the screen only hides the tab. Tests: `test_guest_user_can_read_but_not_change`, `test_guest_sees_the_request_but_not_suppliers_and_rates`.
+- Steps to run, put on GitHub and on Azure: `RUN_AND_DEPLOY_STEPS.md`.

@@ -47,7 +47,7 @@ function validate(f, roleSkills) {
   return found;
 }
 
-export default function Requests({ userKey }) {
+export default function Requests({ userKey, focusRequestId }) {
   const canApprove = userKey === "SOURCING_MANAGER";
   const canCreate = userKey === "HIRING_MANAGER";
   const [catalogue, setCatalogue] = useState(null);
@@ -60,7 +60,12 @@ export default function Requests({ userKey }) {
   const [overview, setOverview] = useState(null);
   const [overviewError, setOverviewError] = useState("");
   const latest = useRef(0);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(focusRequestId || null);
+
+  // The Dashboard can open a request directly.
+  useEffect(() => {
+    if (focusRequestId) setOpenId(focusRequestId);
+  }, [focusRequestId]);
 
   const load = useCallback(async () => {
     try {

@@ -110,7 +110,7 @@ def test_sourcing_manager_cannot_create_requests(client, roles):
 
 def test_suitable_supplier_is_listed_with_version_and_rate(client, roles, ready):
     rid = approved(client, roles)
-    answer = client.get(f"/api/requests/{rid}/suppliers", headers=VIEWER).json()
+    answer = client.get(f"/api/requests/{rid}/suppliers", headers=SOURCING_MANAGER).json()
     assert answer[0]["selectable"] is True
     assert answer[0]["contractVersionNumber"] == 1 and answer[0]["maxDailyRate"] == 100 and answer[0]["currency"] == "EUR"
     assert answer[0]["contractVersionId"] == ready["version"]["id"]
@@ -274,3 +274,16 @@ def test_status_changes_are_in_the_audit_trail(client, roles, ready, group7):
     assert actions == ["SEND", "APPROVE", "CREATE"]
     send = next(r for r in rows if r["action"] == "SEND")
     assert send["actor"] == "abbasi" and "TechCorp" in send["detail"] and "v1" in send["detail"]
+
+
+def test_guest_sees_the_request_but_not_suppliers_and_rates(client, roles, ready, group7):
+    rid = approved(client, roles)
+    act(client, rid, "send", supplierIds=[ready["supplier_id"]])
+    manager = client.get(f"/api/requests/{rid}", headers=SOURCING_MANAGER).json()
+    assert manager["dispatches"][0]["maxDailyRate"] == 100
+    guest_one = client.get(f"/api/requests/{rid}", headers=VIEWER).json()
+    guest_all = client.get("/api/requests", headers=VIEWER).json()
+    assert guest_one["status"] == "SENT" and guest_one["dispatches"] == [] and guest_all[0]["dispatches"] == []
+    assert client.get(f"/api/requests/{rid}/suppliers", headers=VIEWER).status_code == 403
+    assert client.get("/api/events", headers=VIEWER).status_code == 403
+    assert client.get("/api/framework-contracts", headers=VIEWER).status_code in (403, 404)

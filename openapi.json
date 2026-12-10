@@ -4448,7 +4448,7 @@
           "Requests (US-06)"
         ],
         "summary": "List Requests",
-        "description": "All requests, newest first. Filter by status or source.",
+        "description": "All requests, newest first. Filter by status or source. Guests do not get the suppliers and rates (`dispatches`).",
         "operationId": "list_requests_api_requests_get",
         "parameters": [
           {

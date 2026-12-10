@@ -74,8 +74,11 @@ def test_guest_user_can_read_but_not_change(client, login_mode):
     me = client.get("/api/auth/me", headers=guest).json()
     assert me["name"] == "guest" and me["role"] == "VIEWER"
     assert client.get("/api/catalogue", headers=guest).status_code == 200
-    assert client.get("/api/suppliers", headers=guest).status_code == 200
     assert client.get("/api/requests", headers=guest).status_code == 200
+    # suppliers, contracts and rates are not for the other groups
+    for path in ("/api/suppliers", "/api/group7/suppliers", "/api/events", "/api/rate-overview?role_id=x&seniority=SENIOR"):
+        r = client.get(path, headers=guest)
+        assert r.status_code == 403 and r.json()["detail"] == "Not available for guests", path
     assert client.post("/api/role-categories", json={"name": "X"}, headers=guest).status_code == 403
     assert client.post("/api/suppliers", json={"name": "S"}, headers=guest).status_code == 403
     assert client.post("/api/requests", json={}, headers=guest).status_code == 403
