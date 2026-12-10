@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..audit import log
-from ..auth import User, require_hiring_manager, require_sourcing_manager
+from ..auth import User, require_hiring_manager, require_sourcing_manager, require_staff
 from ..contract_rules import current_contract, not_selectable_reason
 from ..database import get_db
 from ..events import publish
@@ -154,7 +154,8 @@ def reject_request(request_id: str, body: RejectIn, user: User = Depends(require
     return request_out(item)
 
 
-@router.get("/requests/{request_id}/suppliers", response_model=list[SuitabilityOut], response_model_by_alias=True)
+@router.get("/requests/{request_id}/suppliers", response_model=list[SuitabilityOut], response_model_by_alias=True,
+            dependencies=[Depends(require_staff)])
 def supplier_suitability(request_id: str, db: Session = Depends(get_db)):
     """All suppliers with the answer whether they can get this request. Suitable first, then by name.
     For a SENT request this shows today's situation, the versions actually used are in `dispatches` of the request."""
@@ -240,7 +241,7 @@ def send_request(
     return request_out(item)
 
 
-@router.get("/events")
+@router.get("/events", dependencies=[Depends(require_staff)])
 def list_events(
     after_id: int = Query(default=0, description="Only events with a larger id (oldest first). Store the last id you processed."),
     event_type: str | None = None,

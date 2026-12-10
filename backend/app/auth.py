@@ -9,7 +9,7 @@ Two modes, set with the environment variable AUTH_MODE:
   - Users come from APP_USERS, for example  "abbasi:Pw1:SOURCING_MANAGER;ben:Pw2:HIRING_MANAGER".
   - The token is signed with SECRET_KEY and valid for 12 hours.
   - Without a token nothing can be read (401): everybody logs in first. The guest user (role VIEWER, for example
-    "guest:Pw3:VIEWER") may read everything and change nothing.
+    "guest:Pw3:VIEWER") may read the role catalogue and the list of requests (without suppliers and rates) and change nothing.
   - Groups 1 and 3 can create requests with the header X-API-Key if INTAKE_API_KEY is set (role HIRING_MANAGER).
 """
 import base64
@@ -127,6 +127,13 @@ def current_user(
 def require_sourcing_manager(user: User = Depends(current_user)) -> User:
     if user.role != SOURCING_MANAGER:
         raise HTTPException(status_code=403, detail="Only a Sourcing Manager can change the role catalogue")
+    return user
+
+
+def require_staff(user: User = Depends(current_user)) -> User:
+    """Guests (the other groups) must not see suppliers, contracts, maximum daily rates or the events with them."""
+    if user.role == VIEWER:
+        raise HTTPException(status_code=403, detail="Not available for guests")
     return user
 
 

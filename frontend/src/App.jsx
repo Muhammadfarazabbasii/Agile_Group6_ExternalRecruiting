@@ -1,20 +1,25 @@
 import { useEffect, useState } from "react";
 import { api, loadToken, setToken, setUser } from "./api.js";
 import Catalogue from "./pages/Catalogue.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
 import Requests from "./pages/Requests.jsx";
 import Suppliers from "./pages/Suppliers.jsx";
 import LoginPage from "./LoginPage.jsx";
+import { LogoMark } from "./Logo.jsx";
+import { COMPANY, PRODUCT } from "./config.js";
 
 const USERS = {
   SOURCING_MANAGER: { name: "abbasi", role: "SOURCING_MANAGER", label: "Sourcing Manager (can edit)" },
   HIRING_MANAGER: { name: "abbasi", role: "HIRING_MANAGER", label: "Hiring Manager (can create requests)" },
 };
 
-// One tab per feature. A new story adds a page file and one line here.
+// One tab per area of work. A new feature adds a page file and one line here.
+// `guest: false` hides the tab from guests (the other groups): suppliers, contracts and rates are only for Group 6.
 const TABS = [
-  { key: "catalogue", label: "Role catalogue", story: "US-01", Page: Catalogue },
-  { key: "suppliers", label: "Suppliers and contracts", story: "US-02", Page: Suppliers },
-  { key: "requests", label: "Requests", story: "US-06", Page: Requests },
+  { key: "dashboard", label: "Dashboard", Page: Dashboard },
+  { key: "catalogue", label: "Role Catalogue", Page: Catalogue },
+  { key: "suppliers", label: "Suppliers & Contracts", Page: Suppliers, guest: false },
+  { key: "requests", label: "Expert Requests", Page: Requests },
 ];
 
 function tabFromHash() {
@@ -35,6 +40,7 @@ export default function App() {
   const [startError, setStartError] = useState("");
   const [devKey, setDevKey] = useState("SOURCING_MANAGER");
   const [tab, setTab] = useState(tabFromHash);
+  const [focusRequest, setFocusRequest] = useState(null); // a request that the Dashboard wants to open on the requests page
 
   useEffect(() => {
     loadToken();
@@ -58,11 +64,13 @@ export default function App() {
   setUser(USERS[devKey]);
 
   const canEdit = userKey === "SOURCING_MANAGER";
-  const active = TABS.find((t) => t.key === tab) || TABS[0];
+  const tabs = TABS.filter((t) => !(userKey === "VIEWER" && t.guest === false));
+  const active = tabs.find((t) => t.key === tab) || tabs[0];
   const Page = active.Page;
 
-  function openTab(key) {
+  function openTab(key, requestId = null) {
     window.location.hash = key;
+    setFocusRequest(requestId);
     setTab(key);
   }
 
@@ -70,13 +78,10 @@ export default function App() {
     <div className="page">
       <header>
         <div className="brand">
-          <svg className="brand-logo" width="44" height="44" viewBox="0 0 40 40" aria-hidden="true">
-            <circle cx="20" cy="20" r="20" fill="#14a3a8" />
-            <path d="M10 21 20 12l10 9v9H23v-6h-6v6H10z" fill="#e8fbfb" />
-          </svg>
+          <LogoMark size={48} />
           <div>
-            <h1>GHAR · External Recruiting</h1>
-            <p className="muted">Group 6 · Sprint 2</p>
+            <h1>{COMPANY} · {PRODUCT}</h1>
+            <p className="muted">Group 6</p>
           </div>
         </div>
         {devMode ? (
@@ -103,7 +108,7 @@ export default function App() {
       </header>
 
       <nav className="tabs" aria-label="Sections">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.key}
             type="button"
@@ -111,17 +116,17 @@ export default function App() {
             aria-current={t.key === active.key ? "page" : undefined}
             onClick={() => openTab(t.key)}
           >
-            {t.label} <small>{t.story}</small>
+            {t.label}
           </button>
         ))}
       </nav>
 
-      {userKey === "VIEWER" && <div className="info">You are logged in as a guest. You can look at everything but not change anything.</div>}
-      {!canEdit && userKey !== "VIEWER" && active.key !== "requests" && (
+      {userKey === "VIEWER" && active.key !== "dashboard" && <div className="info">You are logged in as a guest. You can look but not change anything.</div>}
+      {!canEdit && userKey !== "VIEWER" && active.key !== "requests" && active.key !== "dashboard" && (
         <div className="info">You can look at the data, but only a Sourcing Manager can change it.</div>
       )}
 
-      <Page userKey={userKey} canEdit={canEdit} />
+      <Page userKey={userKey} canEdit={canEdit} userName={devMode ? USERS[devKey].name : session.name} onNavigate={openTab} focusRequestId={focusRequest} />
     </div>
   );
 }

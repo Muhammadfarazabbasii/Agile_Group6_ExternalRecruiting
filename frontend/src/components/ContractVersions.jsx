@@ -521,7 +521,7 @@ function NoRolesNotice() {
       <strong>No roles to price yet.</strong>
       <p className="muted">
         Maximum rates are entered per role and seniority level, so the role list needs at least one role. Add roles in
-        the "Role catalogue" tab, then come back here. The travel surcharge cap below can still be set.
+        the "Role Catalogue" tab, then come back here. The travel surcharge cap below can still be set.
       </p>
     </div>
   );

@@ -141,9 +141,9 @@ export default function RequestDetail({ request: r, canApprove, onChanged, onClo
                   </tbody>
                 </table>
               </div>
-              {suppliers.length === 0 && <div className="empty">No suppliers registered yet. Take them over from Group 7 in "Suppliers and contracts".</div>}
+              {suppliers.length === 0 && <div className="empty">No suppliers registered yet. Take them over from Group 7 in "Suppliers & Contracts".</div>}
               {suppliers.length > 0 && selectable.length === 0 && (
-                <div className="info">No supplier is suitable for this role and level. Check the contract version and its rates in "Suppliers and contracts".</div>
+                <div className="info">No supplier is suitable for this role and level. Check the contract version and its rates in "Suppliers & Contracts".</div>
               )}
               {canApprove && selectable.length > 0 && (
                 <div className="form-actions mt">
@@ -163,7 +163,8 @@ export default function RequestDetail({ request: r, canApprove, onChanged, onClo
         <>
           <h3>Sent to</h3>
           <p className="muted">This request is sent and cannot be changed any more. The contract version is the one that was active when it was sent.</p>
-          <div className="scroll">
+          {r.dispatches.length === 0 && <div className="info">The suppliers and rates of a sent request are not shown to guests.</div>}
+          {r.dispatches.length > 0 && <div className="scroll">
             <table>
               <thead>
                 <tr><th>Supplier</th><th>Contract</th><th>Version</th><th className="rate-cell">Maximum daily rate</th><th>Sent</th></tr>
@@ -180,7 +181,7 @@ export default function RequestDetail({ request: r, canApprove, onChanged, onClo
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
         </>
       )}
     </section>

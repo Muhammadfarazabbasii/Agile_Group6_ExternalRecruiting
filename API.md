@@ -9,6 +9,8 @@ Approve, reject, send (US-07) and the events are still a draft, see `openapi-dra
 
 ## Who may call what
 
+**Guests (role VIEWER)** get `403 Not available for guests` for suppliers, framework contracts, versions, rates, the rate overview, the take-over from Group 7, the supplier check of a request and `GET /api/events`. They can read the role catalogue and the requests (without `dispatches`, so without suppliers and rates).
+
 Reading is open to everyone. Changing catalogue, suppliers, contracts, versions and rates needs the header `X-User-Role: SOURCING_MANAGER`. **Creating requests needs `X-User-Role: HIRING_MANAGER`**; approving, rejecting and sending needs `SOURCING_MANAGER` (also for the calls of Groups 1 and 3). `X-User-Name: <name>` goes into the audit trail.
 This is a development stand-in, real authentication follows (API key or token, still to be agreed with the groups). Wrong role gives `403`, an unknown role `401`.
 
