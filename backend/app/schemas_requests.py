@@ -6,7 +6,7 @@ and 7. Our own Sprint 1 endpoints use snake_case. Snake_case names are accepted 
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 Seniority = Literal["JUNIOR", "SENIOR", "EXPERT"]
@@ -33,7 +33,11 @@ class RequestCreate(BaseModel):
     volume_person_days: float = Field(gt=0, le=100000, description="Total working days needed (person-days)")
     response_deadline: date = Field(description="Last day for suppliers to send offers. Must be before startDate.")
     fte: float | None = Field(default=None, gt=0, le=1, description="Optional. Share of a full-time position, e.g. 0.5")
-    team: str | None = Field(default=None, max_length=100)
+    team: str | None = Field(
+        default=None, max_length=100,
+        validation_alias=AliasChoices("team", "teamId", "team_id"),
+        description="Team of the requester. Group 3 sends its teamId here (answer shows it as `team` and as `teamId`).",
+    )
     hiring_manager: str | None = Field(default=None, max_length=100)
     required_skills: list[str] = Field(default_factory=list, max_length=30)
     department_id: str | None = Field(default=None, max_length=64)
@@ -112,6 +116,7 @@ class RequestOut(BaseModel):
     response_deadline: date
     fte: float | None
     team: str | None
+    team_id: str | None = None
     hiring_manager: str | None
     required_skills: list[str]
     department_id: str | None

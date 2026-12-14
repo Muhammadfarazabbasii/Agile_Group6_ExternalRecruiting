@@ -102,6 +102,20 @@ def check_login(username: str, password: str) -> User | None:
     return None
 
 
+def api_key_owner(candidate: str) -> str | None:
+    """Name of the group that owns this API key. `API_KEYS` holds one key per group, e.g. `group1:key1;group3:key3`
+    (the audit trail then shows group1 or group3). The old single `INTAKE_API_KEY` still works as user `intake-api`."""
+    found: str | None = None
+    entries = [pair.split(":", 1) for pair in os.getenv("API_KEYS", "").split(";") if ":" in pair]
+    entries.append(["intake-api", os.getenv("INTAKE_API_KEY", "")])
+    for name, key in entries:
+        name, key = name.strip(), key.strip()
+        # compare every key, so the time does not show which one matched
+        if key and hmac.compare_digest(candidate.encode(), key.encode()) and found is None:
+            found = name
+    return found
+
+
 def current_user(
     x_user_role: str = Header(default="HIRING_MANAGER"),
     x_user_name: str = Header(default="anonymous"),
@@ -118,9 +132,10 @@ def current_user(
         if user is None:
             raise HTTPException(status_code=401, detail="Your login has expired or is not valid. Please log in again")
         return user
-    key = os.getenv("INTAKE_API_KEY", "")
-    if x_api_key and key and hmac.compare_digest(x_api_key.encode(), key.encode()):
-        return User(name="intake-api", role=HIRING_MANAGER)
+    if x_api_key:
+        name = api_key_owner(x_api_key)
+        if name:
+            return User(name=name, role=HIRING_MANAGER)
     raise HTTPException(status_code=401, detail="Please log in")
 
 

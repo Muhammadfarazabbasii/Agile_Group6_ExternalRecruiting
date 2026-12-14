@@ -8,7 +8,7 @@ version and rate of every chosen supplier are stored on the request. A SENT requ
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -45,7 +45,7 @@ class RequestUpdate(BaseModel):
     end_date: date | None = None
     volume_person_days: float | None = Field(default=None, gt=0, le=100000)
     response_deadline: date | None = None
-    team: str | None = Field(default=None, max_length=100)
+    team: str | None = Field(default=None, max_length=100, validation_alias=AliasChoices("team", "teamId", "team_id"))
     hiring_manager: str | None = Field(default=None, max_length=100)
     department_id: str | None = Field(default=None, max_length=64)
     onsite: bool | None = None
@@ -95,7 +95,10 @@ def change_status(db: Session, item: ExternalRequest, new_status: str, user: Use
     receivers = {"GROUP1_VACANCY": ["group1"], "GROUP3_CAPACITY_GAP": ["group3"]}.get(item.source, [])
     publish(db, "RequestStatusChanged", item.id, receivers, {
         "source": item.source, "sourceReference": item.source_reference,
-        "status": new_status, "previousStatus": old, **(extra or {})})
+        "status": new_status, "previousStatus": old,
+        # what Group 3 needs for its capacity outlook
+        "teamId": item.team, "startDate": item.start_date.isoformat(), "endDate": item.end_date.isoformat(),
+        "fte": item.fte, **(extra or {})})
 
 
 @router.patch("/requests/{request_id}", response_model=RequestOut, response_model_by_alias=True)

@@ -44,6 +44,7 @@ def request_out(item: ExternalRequest) -> RequestOut:
         response_deadline=item.response_deadline,
         fte=item.fte,
         team=item.team,
+        team_id=item.team,
         hiring_manager=item.hiring_manager,
         required_skills=list(item.required_skills or []),
         department_id=item.department_id,
@@ -164,15 +165,18 @@ def create_request(
 def list_requests(
     status: RequestStatus | None = None,
     source: RequestSource | None = None,
+    source_reference: str | None = Query(default=None, alias="sourceReference", description="Your own ID (vacancyId or capacity-gap ID), so you can find a request without knowing our requestId"),
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    """All requests, newest first. Filter by status or source. Guests do not get the suppliers and rates (`dispatches`)."""
+    """All requests, newest first. Filter by status, source or sourceReference. Guests do not get the suppliers and rates (`dispatches`)."""
     query = select(ExternalRequest).order_by(ExternalRequest.created_at.desc(), ExternalRequest.id)
     if status is not None:
         query = query.where(ExternalRequest.status == status)
     if source is not None:
         query = query.where(ExternalRequest.source == source)
+    if source_reference is not None:
+        query = query.where(ExternalRequest.source_reference == source_reference)
     return [for_user(request_out(r), user) for r in db.scalars(query).all()]
 
 
