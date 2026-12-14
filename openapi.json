@@ -4448,7 +4448,7 @@
           "Requests (US-06)"
         ],
         "summary": "List Requests",
-        "description": "All requests, newest first. Filter by status or source. Guests do not get the suppliers and rates (`dispatches`).",
+        "description": "All requests, newest first. Filter by status, source or sourceReference. Guests do not get the suppliers and rates (`dispatches`).",
         "operationId": "list_requests_api_requests_get",
         "parameters": [
           {
@@ -4495,6 +4495,24 @@
               ],
               "title": "Source"
             }
+          },
+          {
+            "name": "sourceReference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your own ID (vacancyId or capacity-gap ID), so you can find a request without knowing our requestId",
+              "title": "Sourcereference"
+            },
+            "description": "Your own ID (vacancyId or capacity-gap ID), so you can find a request without knowing our requestId"
           },
           {
             "name": "x-user-role",
@@ -6556,7 +6574,8 @@
                 "type": "null"
               }
             ],
-            "title": "Team"
+            "title": "Team",
+            "description": "Team of the requester. Group 3 sends its teamId here (answer shows it as `team` and as `teamId`)."
           },
           "hiringManager": {
             "anyOf": [
@@ -6707,6 +6726,17 @@
               }
             ],
             "title": "Team"
+          },
+          "teamId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teamid"
           },
           "hiringManager": {
             "anyOf": [

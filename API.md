@@ -46,7 +46,7 @@ A request asks for one external expert: role, level, period, volume and the day 
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/requests` | Creates a request (Hiring Manager, Group 1, Group 3). `201` with the new request. If the same `source` + `sourceReference` was sent before, `200` with the **existing** request and nothing new is created. `404` if the role does not exist or is deactivated. `422` for a missing or wrong field. `403` for other roles |
-| GET | `/api/requests?status=DRAFT&source=GROUP3_CAPACITY_GAP` | All requests, newest first. Both filters are optional |
+| GET | `/api/requests?status=DRAFT&source=GROUP3_CAPACITY_GAP&sourceReference=gap-123-1` | All requests, newest first. The three filters are optional. With `sourceReference` a group finds its request by its own ID |
 | GET | `/api/requests/{requestId}` | One request with its current status. Groups 1 and 3 can poll this. `404` if unknown |
 | GET | `/api/rate-overview?role_id=...&seniority=SENIOR` | The maximum daily rate of the ACTIVE contract version for this role and level, per supplier that can receive requests, with `lowest` and `highest`. Suppliers without a rate for it are listed in `not_allowed` with the reason. Used by the request form |
 
@@ -55,6 +55,7 @@ Fields of `POST /api/requests` (camelCase):
 | Field | Mandatory | Rule |
 |---|---|---|
 | `source` | no (default `MANUAL`) | `MANUAL`, `GROUP1_VACANCY` or `GROUP3_CAPACITY_GAP` |
+| `teamId` (or `team`) | no | Team of the requester, up to 100 characters. Group 3 sends its `teamId`. The answer contains it as `teamId` and as `team` |
 | `sourceReference` | yes, unless `MANUAL` | Vacancy ID (Group 1) or capacity-gap ID (Group 3), up to 100 characters. Source + reference is accepted only once |
 | `roleId` | yes | A `roleId` from `GET /api/catalogue` (active role) |
 | `seniorityLevel` | yes | `JUNIOR`, `SENIOR` or `EXPERT` |
@@ -375,3 +376,11 @@ Codes: `403` wrong role, `404` unknown ID, `409` conflict (duplicate, overlap, i
 Event schemas and expert IDs, volume unit, cloud URL (see messages to Groups 1, 2, 3, 4, 5, 7).
 Agreed with Group 7: naming (camelCase for what we send, snake_case for our API as it is), role IDs from `GET /api/catalogue` (we are the only owner of the catalogue), and the status mapping for the take-over.
 Open with Group 7: `/sourcing-requests` and the `RequestSent` event. Group 7 is waiting for our draft.
+
+## Group 3 (capacity gap) - agreed contract, version 0.7.0-draft
+
+- Group 3 sends `POST /api/requests` with `source` = `GROUP3_CAPACITY_GAP`, `sourceReference` (their capacity-gap ID), `teamId`, `startDate`, `endDate`, `fte`, `volumePersonDays`, `responseDeadline`, and `roleId` + `seniorityLevel` chosen by the Team Lead from `GET /api/catalogue` (we are the only owner of roles, Group 3 keeps no copy).
+- One request is one position, `fte` is at most 1. A gap of 1.5 FTE is sent as two requests (1.0 and 0.5) with different `sourceReference` (`gap-123-1`, `gap-123-2`). This is our proposal, the team confirms it.
+- Status: Group 3 polls `GET /api/requests?source=GROUP3_CAPACITY_GAP&sourceReference=...` or `GET /api/requests/{requestId}`. The event `RequestStatusChanged` also carries `teamId`, `startDate`, `endDate`, `fte` (webhook address `GROUP3_EVENT_URL`, or `GET /api/events`).
+- Planned external capacity (`ExternalExpertPlanned`, one shared event with `sourceReference`, `teamId`, `startDate`, `endDate`, `fte`) needs the expert selection (US-11). **Not implemented yet.**
+- Authentication: one API key per group in the header `X-API-Key`. We set them in the environment variable `API_KEYS` (`group1:key1;group3:key3`), the audit trail then shows `group1` or `group3`. Keys are given out in a private message, never in a channel.

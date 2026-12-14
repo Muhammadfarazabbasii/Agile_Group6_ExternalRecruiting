@@ -1,13 +1,27 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-  version: 0.6.0-draft
+  version: 0.7.0-draft
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
-    Status (0.6.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
+    Status (0.7.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
     `GET /api/events`, and the events RequestStatusChanged, RequestSent, RequestSentKpi) are IMPLEMENTED in our backend. `cancel` and the
     duplicate/changed-payload rule (409) are still proposals.
     Please comment on field names, status values and event names. Changing a field name in the implemented part is cheap now.
+
+    Changes since 0.6.0-draft (answers of Group 3, additive, nothing was renamed):
+    - `teamId` is accepted on input (Group 3 sends its team ID). The answer contains `teamId` and, as before, `team` (same value).
+      Only the Team Lead of Group 3 creates the request, so `createdBy` shows the calling group (see the API key below).
+    - One request is one position. `fte` is at most 1. A capacity gap of more than 1.0 FTE (for example 1.5) is sent as one request per position
+      (1.0 and 0.5), each with its own `sourceReference` (for example `gap-123-1`, `gap-123-2`), its own `fte` and its own `volumePersonDays`.
+      (Proposal, to be confirmed by our team.) `volumePersonDays` stays mandatory: Group 3 converts the gap into person-days.
+    - `GET /api/requests?source=GROUP3_CAPACITY_GAP&sourceReference=gap-123-1` finds a request by your own ID, so you do not have to store our `requestId`.
+      Polling `GET /api/requests/{requestId}` also works.
+    - `RequestStatusChanged` for Group 3 also contains `teamId`, `startDate`, `endDate` and `fte`.
+    - One API key per calling group: header `X-API-Key`. The key of Group 3 shows as `group3` in our audit trail. We hand the key over in a private message.
+    - Planned external capacity for your outlook (start and end date per team): planned as ONE shared event `ExternalExpertPlanned` with
+      `sourceReference`, `teamId`, `startDate`, `endDate`, `fte`. It needs the expert selection (US-11), so it is NOT implemented yet. Until then
+      `RequestStatusChanged` tells you which requests are approved and sent. Delivery: HTTP webhook (you give us the URL in your Module 3) or `GET /api/events`.
 
     Changes since 0.4.0-draft (proposals, to be confirmed by our team and by you):
     - Duplicate handling for `POST /api/requests`: the same `source` + `sourceReference` with an identical payload returns 200 with the existing
@@ -413,10 +427,11 @@ components:
           type: number
           exclusiveMinimum: 0
           maximum: 1
-          description: Optional. Share of a full-time position, for example 0.5. Only informative.
+          description: Optional. Share of a full-time position, for example 0.5. Only informative. More than 1 is refused (422), send one request per position.
         team:
           type: string
           maxLength: 100
+          description: Team of the requester. Group 3 can send it as `teamId`. The answer shows the value as `team` and as `teamId`.
         hiringManager:
           type: string
           maxLength: 100
@@ -546,11 +561,12 @@ components:
 
 x-open-questions:
   - group: 3
-    question: Volume unit. We propose person-days (optional fte as extra). Do you prefer FTE?
+    question: >
+      ANSWERED by Group 3 (0.7.0-draft): they send person-days and fte, Team Lead chooses roleId and seniority from our catalogue, Group 3 creates the
+      sourceReference, polling for status, one shared event, webhooks, API key per group. STILL OPEN for them: our proposal to split a gap above 1.0 FTE into one request
+      per position, each with its own sourceReference (for example gap-123-1, gap-123-2). Is that fine?
   - group: 3
-    question: Who creates the capacity-gap ID (sourceReference)? We propose Group 3.
-  - group: 3
-    question: Event name for a planned expert. We use ExternalExpertPlanned for you. US-11 sends ExternalExpertSelected to Groups 2 and 4. Same event or two?
+    question: Planned external capacity (ExternalExpertPlanned) needs the expert selection and comes later. Is it enough for you to get RequestStatusChanged until then?
   - group: 1
     question: Can you map your positions to our roleId and seniorityLevel? How do you withdraw a vacancy that was filled internally (we propose POST /api/requests/{id}/cancel)?
   - group: 7

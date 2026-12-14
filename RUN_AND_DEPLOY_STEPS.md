@@ -35,12 +35,13 @@ $env:SECRET_KEY="a-long-random-text-of-30-characters-or-more"
 $env:APP_USERS="abbasi:<password1>:SOURCING_MANAGER;hiring:<password2>:HIRING_MANAGER;guest:<password3>:VIEWER"
 $env:SEED_CATALOGUE="true"
 $env:ENABLE_GROUP7_SUPPLIERS="true"
+$env:API_KEYS="group1:<long-key-1>;group3:<long-key-3>"
 python -m uvicorn app.main:app --port 8000
 ```
 4. Open `http://localhost:8000` and log in. Choose the passwords yourself.
 
 ### 1c. Tests
-In `backend`: `python -m pytest` (341 tests). In `frontend`: `npm run build` must finish without an error.
+In `backend`: `python -m pytest` (348 tests). In `frontend`: `npm run build` must finish without an error.
 
 ## 2. Put it on GitHub (branch Muhammad-Faraz-Abbasi, then main)
 1. Copy the files of this project into your repository folder (overwrite). Do not touch the `.git` folder.
@@ -69,6 +70,7 @@ git push origin Muhammad-Faraz-Abbasi
 | `SECRET_KEY` | a long random text (30+ characters) |
 | `SEED_CATALOGUE` | `true` |
 | `ENABLE_GROUP7_SUPPLIERS` | `true` (until Group 7 gives its real URL, then set `GROUP7_BASE_URL` and remove this) |
+| `API_KEYS` | `group1:<long key 1>;group3:<long key 3>` (new: one key per group for the intake. Make the keys yourself, 30+ random characters. Give each group only its own key, in a private message) |
 | `DATABASE_URL` | already set, do not change |
 
 2. GitHub, Actions, "Deploy backend to Azure", Run workflow, branch `main`. Wait for the green check (2 to 5 minutes). It builds the frontend again, so it must run after every merge.
@@ -77,8 +79,13 @@ git push origin Muhammad-Faraz-Abbasi
    - `abbasi`: all four tabs, can approve and send, can change catalogue, suppliers and rates.
    - `hiring`: can create requests and change drafts, everything else is view only.
    - `guest`: Dashboard, Role Catalogue and Expert Requests only. No suppliers, contracts or rates.
-5. Give the other groups only the guest login (through a private channel, not in a public chat).
-6. If something fails: no login page = check `AUTH_MODE`; "Group 7 API is not reachable" = check `ENABLE_GROUP7_SUPPLIERS=true` and restart; empty catalogue = `SEED_CATALOGUE=true` and restart; old page = Ctrl+F5.
+5. Test the Group 3 key (PowerShell, replace the address and the key and a real `roleId` from `/api/catalogue`):
+```
+curl.exe -X POST https://<your-app>.azurewebsites.net/api/requests -H "X-API-Key: <long-key-3>" -H "Content-Type: application/json" -d "{\"source\":\"GROUP3_CAPACITY_GAP\",\"sourceReference\":\"test-1\",\"teamId\":\"team-1\",\"roleId\":\"<roleId>\",\"seniorityLevel\":\"SENIOR\",\"startDate\":\"2027-03-01\",\"endDate\":\"2027-08-31\",\"volumePersonDays\":60,\"fte\":0.5,\"responseDeadline\":\"2027-02-01\"}"
+```
+   `201` = the key works (`401` = wrong key or `API_KEYS` not set; `404 Role not found` = wrong roleId). This creates a real DRAFT request, so use a clearly named `sourceReference` like `test-1` and tell the team.
+6. Give the other groups only the guest login (through a private channel, not in a public chat).
+7. If something fails: no login page = check `AUTH_MODE`; "Group 7 API is not reachable" = check `ENABLE_GROUP7_SUPPLIERS=true` and restart; empty catalogue = `SEED_CATALOGUE=true` and restart; old page = Ctrl+F5.
 
 ## 4. Things you change later in one place
 - Social media links: `frontend/src/config.js` (`SOCIAL_LINKS`: linkedin, instagram, facebook). Put the full address in the quotes, build and deploy again.
