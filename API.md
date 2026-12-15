@@ -12,7 +12,7 @@ Approve, reject, send (US-07) and the events are still a draft, see `openapi-dra
 **Guests (role VIEWER)** get `403 Not available for guests` for suppliers, framework contracts, versions, rates, the rate overview, the take-over from Group 7, the supplier check of a request and `GET /api/events`. They can read the role catalogue and the requests (without `dispatches`, so without suppliers and rates).
 
 Reading is open to everyone. Changing catalogue, suppliers, contracts, versions and rates needs the header `X-User-Role: SOURCING_MANAGER`. **Creating requests needs `X-User-Role: HIRING_MANAGER`**; approving, rejecting and sending needs `SOURCING_MANAGER` (also for the calls of Groups 1 and 3). `X-User-Name: <name>` goes into the audit trail.
-This is a development stand-in, real authentication follows (API key or token, still to be agreed with the groups). Wrong role gives `403`, an unknown role `401`.
+The role headers work only in a local development run (`AUTH_MODE=dev`). In the cloud test environment other groups use **one API key per group** in the header `X-API-Key` (see the section 'Group 3' below, it is the same for Group 1). Wrong or missing key gives `401`, a wrong role `403`.
 
 ## For other groups (read only)
 
@@ -384,3 +384,14 @@ Open with Group 7: `/sourcing-requests` and the `RequestSent` event. Group 7 is 
 - Status: Group 3 polls `GET /api/requests?source=GROUP3_CAPACITY_GAP&sourceReference=...` or `GET /api/requests/{requestId}`. The event `RequestStatusChanged` also carries `teamId`, `startDate`, `endDate`, `fte` (webhook address `GROUP3_EVENT_URL`, or `GET /api/events`).
 - Planned external capacity (`ExternalExpertPlanned`, one shared event with `sourceReference`, `teamId`, `startDate`, `endDate`, `fte`) needs the expert selection (US-11). **Not implemented yet.**
 - Authentication: one API key per group in the header `X-API-Key`. We set them in the environment variable `API_KEYS` (`group1:key1;group3:key3`), the audit trail then shows `group1` or `group3`. Keys are given out in a private message, never in a channel.
+
+## Group 1 (vacancies) - answers in version 0.8.0-draft
+
+- **Authentication now:** header `X-API-Key` with the key of Group 1 (handed over in a private message). It is the only mechanism for other groups. `X-User-Role` is for local development only.
+- **Create:** `POST /api/requests` with `source` = `GROUP1_VACANCY` and `sourceReference` = your vacancy UUID (unchanged). Same source + reference again: `200` with the existing request. **Proposal (not implemented):** same pair with a different content gets `409` with `existingRequestId`.
+- **Find / poll:** `GET /api/requests?source=GROUP1_VACANCY&sourceReference=<vacancy UUID>` or `GET /api/requests/{requestId}`.
+- **Several positions:** one request is one position. One position: `sourceReference` = vacancy UUID. Several: `<vacancy UUID>#1`, `<vacancy UUID>#2` ... Proposal, our team confirms.
+- **Resubmission (proposal, not implemented):** `POST /api/requests/{requestId}/resubmit` brings a REJECTED or CANCELLED request back to DRAFT with the same `requestId` and `sourceReference`. So the vacancy UUID is preserved and no second request is needed.
+- **`hiringManager`:** free text up to 100 characters, a name for display. Not checked, not resolved.
+- **Events:** `RequestStatusChanged` always carries `eventId`, `eventType`, `occurredAt`, `version`, `requestId`, `source`, `sourceReference`, `status`, `previousStatus` (and `teamId`, `startDate`, `endDate`, `fte`). In the interface draft `version` and `sourceReference` are marked required.
+- **Cancel (proposal, not implemented):** `POST /api/requests/{requestId}/cancel`.
