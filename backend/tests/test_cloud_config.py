@@ -31,3 +31,13 @@ def test_static_folder_is_next_to_app_package():
     import app.main as main_module
 
     assert main_module.STATIC_DIR == Path(main_module.__file__).resolve().parent.parent / "static"
+
+
+def test_main_address_shows_the_api_page_and_the_web_app_lives_under_app(client):
+    """Other groups open the main address and get the API page, not our login page."""
+    from app import main as main_module
+
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code in (302, 307) and r.headers["location"] == "/docs"
+    assert main_module.FRONTEND_PATH == "/app"
+    assert client.get("/docs").status_code == 200

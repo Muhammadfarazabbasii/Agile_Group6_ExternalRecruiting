@@ -2,7 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 // The dev server forwards /api calls to the Python backend, so the browser sees one origin.
-export default defineConfig({
+// The built app is served by the backend under /app (the main address shows the API page), so the build uses that base.
+export default defineConfig(({ command }) => ({
+  base: command === "build" ? "/app/" : "/",
   plugins: [react()],
   server: {
     port: 5173,
@@ -11,4 +13,4 @@ export default defineConfig({
       "/health": "http://localhost:8000",
     },
   },
-});
+}));

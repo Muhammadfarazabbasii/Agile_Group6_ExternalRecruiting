@@ -35,13 +35,13 @@ $env:SECRET_KEY="a-long-random-text-of-30-characters-or-more"
 $env:APP_USERS="abbasi:<password1>:SOURCING_MANAGER;hiring:<password2>:HIRING_MANAGER;guest:<password3>:VIEWER"
 $env:SEED_CATALOGUE="true"
 $env:ENABLE_GROUP7_SUPPLIERS="true"
-$env:API_KEYS="group1:<long-key-1>;group3:<long-key-3>"
+$env:API_KEYS="group1:<long-key-1>;group3:<long-key-3>;group5:<long-key-5>:READER"
 python -m uvicorn app.main:app --port 8000
 ```
-4. Open `http://localhost:8000` and log in. Choose the passwords yourself.
+4. Open `http://localhost:8000/app/` and log in (the main address `http://localhost:8000` shows the API page for the other groups). Choose the passwords yourself.
 
 ### 1c. Tests
-In `backend`: `python -m pytest` (348 tests). In `frontend`: `npm run build` must finish without an error.
+In `backend`: `python -m pytest` (353 tests). In `frontend`: `npm run build` must finish without an error.
 
 ## 2. Put it on GitHub (branch Muhammad-Faraz-Abbasi, then main)
 1. Copy the files of this project into your repository folder (overwrite). Do not touch the `.git` folder.
@@ -70,12 +70,12 @@ git push origin Muhammad-Faraz-Abbasi
 | `SECRET_KEY` | a long random text (30+ characters) |
 | `SEED_CATALOGUE` | `true` |
 | `ENABLE_GROUP7_SUPPLIERS` | `true` (until Group 7 gives its real URL, then set `GROUP7_BASE_URL` and remove this) |
-| `API_KEYS` | `group1:<long key 1>;group3:<long key 3>` (new: one key per group for the intake. Make the keys yourself, 30+ random characters. Give each group only its own key, in a private message) |
+| `API_KEYS` | `group1:<long key 1>;group3:<long key 3>;group5:<long key 5>:READER` (one key per group; `:READER` = Group 5 only reads, but also reads the audit trail. Make the keys yourself, 30+ random characters. Give each group only its own key, in a private message) |
 | `DATABASE_URL` | already set, do not change |
 
 2. GitHub, Actions, "Deploy backend to Azure", Run workflow, branch `main`. Wait for the green check (2 to 5 minutes). It builds the frontend again, so it must run after every merge.
 3. Azure, Overview, Restart. Wait 1 to 2 minutes.
-4. Open the app (Ctrl+F5). The Arcanova login page must appear. Check the three users:
+4. Open `https://<your-app>.azurewebsites.net/app/` (Ctrl+F5). The Arcanova login page must appear. The main address `https://<your-app>.azurewebsites.net` shows the API page (`/docs`): that is the one link you give to the other groups. Check the three users:
    - `abbasi`: all four tabs, can approve and send, can change catalogue, suppliers and rates.
    - `hiring`: can create requests and change drafts, everything else is view only.
    - `guest`: Dashboard, Role Catalogue and Expert Requests only. No suppliers, contracts or rates.
@@ -91,3 +91,5 @@ curl.exe -X POST https://<your-app>.azurewebsites.net/api/requests -H "X-API-Key
 - Social media links: `frontend/src/config.js` (`SOCIAL_LINKS`: linkedin, instagram, facebook). Put the full address in the quotes, build and deploy again.
 - Company name, headline, tagline, contact e-mail: the same file.
 - Logo: it is drawn in code in `frontend/src/Logo.jsx` (arch with a star, in the teal colors of the app). The browser tab icon is `frontend/public/arcanova-mark.svg`. To use another logo, replace these two.
+
+- Sample answers for Group 5: in `backend` run `python make_sample_responses.py`. It rewrites `docs/group5/SAMPLE_RESPONSES.md` and `sample-responses.json` from the running code. Do it again after you change a response format.

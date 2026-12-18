@@ -1,13 +1,39 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-  version: 0.7.0-draft
+  version: 0.9.0-draft
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
-    Status (0.7.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
+    Status (0.9.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
     `GET /api/events`, and the events RequestStatusChanged, RequestSent, RequestSentKpi) are IMPLEMENTED in our backend. `cancel` and the
-    duplicate/changed-payload rule (409) are still proposals.
+    duplicate/changed-payload rule (409) and `resubmit` are still proposals.
     Please comment on field names, status values and event names. Changing a field name in the implemented part is cheap now.
+
+    Changes since 0.8.0-draft (questions of Group 5):
+    - Read-only API key for another group (role READER): reads the catalogue, suppliers, contracts, versions, rates, requests, events AND the audit trail
+      (`GET /api/audit-log`, with `after_id` as change feed). It cannot create or change anything (403). Other group keys cannot read the audit trail.
+      Keys are handed over in a private message.
+    - Real sample answers of the catalogue, suppliers, contracts, versions, rates and the audit log: `docs/group5/SAMPLE_RESPONSES.md` and
+      `docs/group5/sample-responses.json` (generated from the running code, fictional data).
+    - The event for a selected external expert is now defined as a DRAFT (schema `ExternalExpertSelectedEvent`, webhook `ExternalExpertSelected`). It is the ONE
+      shared event that was called `ExternalExpertSelected` before (Group 3 agreed to one shared event). It is NOT implemented: it needs the expert selection
+      (US-11). Receivers: Group 2 (onboarding), Group 3 (capacity), Group 4. Delivery: HTTPS webhook with the header `X-API-Key` (as Group 2 proposed) or `GET /api/events`.
+      Which fields each group needs is open, see `x-open-questions`.
+
+    Changes since 0.7.0-draft (answers of Group 1):
+    - Authentication: ONE mechanism for other groups, the header `X-API-Key` (one key per calling group, handed over in a private message). It is available NOW
+      in the cloud test environment. The older texts about `X-User-Role` and "authentication still to be agreed" are removed. `X-User-Role` exists only in a
+      local development run (AUTH_MODE=dev) and is not accepted in the cloud. See `securitySchemes`.
+    - `eventId`, `eventType`, `occurredAt`, `version` and, for `RequestStatusChanged`, `source`, `sourceReference` and `status` are REQUIRED in every status event.
+      (They are always sent already. `sourceReference` is always set for requests of Group 1 and Group 3.)
+    - `POST /api/requests`: the proposed `409` is documented (same `source` + `sourceReference`, different content). It is still a proposal, NOT implemented:
+      today the existing request is returned with 200 whatever the content.
+    - Resubmission (proposal, NOT implemented): a REJECTED or CANCELLED request is brought back with `POST /api/requests/{requestId}/resubmit`. It keeps the
+      `requestId` and the `sourceReference`, so your vacancy UUID stays the same. A new `POST` with the same `sourceReference` is not needed (and would get `409`).
+    - Several positions for one vacancy: one request is one position (`fte` at most 1). For a single position `sourceReference` is the vacancy UUID. For several
+      positions send one request each with `<vacancyUUID>#1`, `<vacancyUUID>#2` ... (up to 100 characters, so a UUID plus the suffix fits). Proposal, our team confirms.
+    - `hiringManager` is free text, up to 100 characters, a name for display. We do not check or resolve it. An ID is stored as text too, but we show it as it is.
+    - `GET /api/requests` accepts the filter `sourceReference` (implemented), `PATCH /api/requests/{requestId}` is now listed (implemented).
 
     Changes since 0.6.0-draft (answers of Group 3, additive, nothing was renamed):
     - `teamId` is accepted on input (Group 3 sends its team ID). The answer contains `teamId` and, as before, `team` (same value).
@@ -19,14 +45,14 @@ info:
       Polling `GET /api/requests/{requestId}` also works.
     - `RequestStatusChanged` for Group 3 also contains `teamId`, `startDate`, `endDate` and `fte`.
     - One API key per calling group: header `X-API-Key`. The key of Group 3 shows as `group3` in our audit trail. We hand the key over in a private message.
-    - Planned external capacity for your outlook (start and end date per team): planned as ONE shared event `ExternalExpertPlanned` with
+    - Planned external capacity for your outlook (start and end date per team): planned as ONE shared event `ExternalExpertSelected` with
       `sourceReference`, `teamId`, `startDate`, `endDate`, `fte`. It needs the expert selection (US-11), so it is NOT implemented yet. Until then
       `RequestStatusChanged` tells you which requests are approved and sent. Delivery: HTTP webhook (you give us the URL in your Module 3) or `GET /api/events`.
 
     Changes since 0.4.0-draft (proposals, to be confirmed by our team and by you):
     - Duplicate handling for `POST /api/requests`: the same `source` + `sourceReference` with an identical payload returns 200 with the existing
-      request (safe retry). The same pair with a different payload is proposed to return 409 with the existing request ID. A new request
-      for the same vacancy needs a new `sourceReference`, allowed once the earlier one is REJECTED or CANCELLED.
+      request (safe retry). The same pair with a different payload is proposed to return 409 with the existing request ID. To bring a REJECTED or
+      CANCELLED request back, use the proposed `resubmit` (the `sourceReference` stays the same).
     - New `POST /api/requests/{requestId}/cancel` (reason required), so Groups 1 and 3 can withdraw a request that is not yet fulfilled.
     - Status events carry `eventId`, `occurredAt` and a per-request `version` counter, so receivers can ignore old or repeated events.
       `source` and `sourceReference` are always present in them.
@@ -37,7 +63,6 @@ info:
     - The answer (`Request`) also contains `roleName`, `categoryName` and `createdBy`.
     - Field limits are stated: `sourceReference` up to 100, `team` and `hiringManager` up to 100, `departmentId` up to 64,
       `requiredSkills` up to 30 entries of up to 50 characters, `volumePersonDays` above 0 up to 100000.
-    - Requests are created with the header `X-User-Role: HIRING_MANAGER` until the authentication between our services is agreed.
     - snake_case names are accepted on input too, the answer is always camelCase.
 
     Who uses what:
@@ -46,19 +71,21 @@ info:
     - Group 1 and Group 3 read the status with `GET /api/requests/{requestId}` or by the event `RequestStatusChanged`.
     - Group 7 (Expert Supplier): we call their REST API (`POST /sourcing-requests`, `POST /offers/{offerId}/decision`) and they send us offers
       (event `OfferSubmitted`). See `x-group7-integration` at the end of this file. This follows the contract `docs/group7/openapi.yaml` (0.1.0-draft).
-    - Group 3 receives the event `ExternalExpertPlanned` (details are part of US-11).
+    - Group 2, Group 3 and Group 4 receive the event `ExternalExpertSelected` when an expert is selected (draft, part of US-11, not implemented).
 
     Conventions: JSON, camelCase field names (same as Group 7), dates in ISO 8601 (YYYY-MM-DD), timestamps in UTC.
     IDs: our own request IDs are UUIDs. `supplierId` and `contractId` (framework contract) are text IDs of Group 7 (sup-01, fc-2027). `roleId` is a UUID from our catalogue
     (for example 7c1f2a6e-3b4d-4e5f-8a9b-0c1d2e3f4a5b); Group 7 agreed to take role IDs from it. We never change an ID. Role IDs are created per
     environment, so read `GET /api/catalogue` of the environment you integrate with.
     `roleId` and `seniorityLevel` come from our catalogue: `GET /api/catalogue` (see openapi.json).
-    Authentication between services is still to be agreed (API key or token). The Sprint 1 stand-in is the header `X-User-Role`.
+    Authentication: header `X-API-Key` (see `securitySchemes`).
 
     Open points for the groups are listed under `x-open-questions` at the end of this file.
 servers:
   - url: http://localhost:8000
-    description: Local development. A cloud test version runs on Azure (no login yet, so we share its address on request).
+    description: Local development. A cloud test version runs on Azure. We share its address and your API key in a private message, not in a channel.
+security:
+  - ApiKeyAuth: []
 
 tags:
   - name: Requests
@@ -127,6 +154,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '409':
+          description: >
+            PROPOSAL, not implemented yet. The same `source` + `sourceReference` already exists but the content is different (another role, dates, volume ...).
+            Nothing is changed. `detail` names the existing request, `existingRequestId` is its ID. If the existing request is REJECTED or CANCELLED use `resubmit`,
+            if it is still DRAFT use `PATCH`. An identical payload still returns 200 (safe retry).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [detail, existingRequestId]
+                properties:
+                  detail:
+                    type: string
+                  existingRequestId:
+                    type: string
+                    format: uuid
+              example:
+                detail: A request with this sourceReference already exists with different content
+                existingRequestId: 5b0d8c0e-2c11-4d3e-9d55-3f6c1f0a7a10
         '422':
           description: Validation error (missing field, wrong date order, invalid level)
           content:
@@ -146,6 +192,11 @@ paths:
           in: query
           schema:
             $ref: '#/components/schemas/RequestSource'
+        - name: sourceReference
+          in: query
+          description: Your own ID (vacancyId or capacity-gap ID), exact match. Finds a request without knowing our requestId.
+          schema:
+            type: string
       responses:
         '200':
           description: List of requests
@@ -157,6 +208,31 @@ paths:
                   $ref: '#/components/schemas/Request'
 
   /api/requests/{requestId}:
+    patch:
+      tags: [Requests]
+      operationId: updateRequest
+      summary: Change a DRAFT request (Hiring Manager). Implemented.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestUpdate'
+      responses:
+        '200':
+          description: Request changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '409':
+          description: The request is not DRAFT any more
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     get:
       tags: [Requests]
       operationId: getRequest
@@ -173,6 +249,36 @@ paths:
                 $ref: '#/components/schemas/Request'
         '404':
           description: Unknown requestId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/requests/{requestId}/resubmit:
+    post:
+      tags: [Requests]
+      operationId: resubmitRequest
+      summary: Bring a REJECTED or CANCELLED request back to DRAFT (proposal)
+      description: >
+        PROPOSAL, not implemented yet. Keeps the `requestId` and the `sourceReference` (your vacancy UUID). The fields in the body replace the old values
+        (same fields as `PATCH`). The status becomes DRAFT, the earlier rejection reason stays in our audit trail, and `RequestStatusChanged`
+        (status DRAFT, previousStatus REJECTED or CANCELLED, version +1) is sent. The request then goes through approval again.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestUpdate'
+      responses:
+        '200':
+          description: Status is DRAFT again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '409':
+          description: Request is not REJECTED or CANCELLED
           content:
             application/json:
               schema:
@@ -353,23 +459,32 @@ webhooks:
       responses:
         '202':
           description: Accepted
-  ExternalExpertPlanned:
+  ExternalExpertSelected:
     post:
-      summary: Group 6 to Group 3 - an expert is planned for a request (details in US-11)
+      summary: Group 6 to Groups 2, 3 and 4 - an expert is selected for a request (draft, details in US-11, not implemented)
       description: |
-        Draft of the payload so Group 3 can plan their capacity outlook. Contains no rates and no personal data beyond the expert ID.
+        Draft of the payload so Group 3 can plan their capacity outlook and Group 2 can prepare the onboarding. Contains no rates and no personal data beyond the expert ID.
         Changes and cancellations will use ExternalExpertChanged and ExternalExpertCancelled with the same fields.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ExternalExpertPlannedEvent'
+              $ref: '#/components/schemas/ExternalExpertSelectedEvent'
       responses:
         '202':
           description: Accepted
 
 components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: >
+        One key per calling group (Group 1, Group 3 ...), handed over in a private message. With it a group creates requests and reads requests,
+        the role catalogue and the events. It cannot change our catalogue, suppliers, contracts or rates. HTTP header names are not case sensitive,
+        so `X-Api-Key` works too. Wrong or missing key: 401. A key of role READER (for example Group 5) may only read, but also reads the audit trail.
   parameters:
     RequestId:
       name: requestId
@@ -397,6 +512,35 @@ components:
         Mapping for Group 1 (RECEIVED, SOURCING, FILLED, CANCELLED): DRAFT/APPROVED = RECEIVED, SENT = SOURCING, ORDERED = FILLED.
       enum: [DRAFT, APPROVED, REJECTED, SENT, ORDERED, CANCELLED]
 
+    RequestUpdate:
+      type: object
+      description: Fields that can still be changed. Missing fields stay as they are.
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        volumePersonDays:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100000
+        responseDeadline:
+          type: string
+          format: date
+        team:
+          type: string
+          maxLength: 100
+        hiringManager:
+          type: string
+          maxLength: 100
+        departmentId:
+          type: string
+          maxLength: 64
+        onsite:
+          type: boolean
+
     RequestCreate:
       type: object
       required: [source, roleId, seniorityLevel, startDate, endDate, volumePersonDays, responseDeadline]
@@ -406,7 +550,9 @@ components:
         sourceReference:
           type: string
           maxLength: 100
-          description: vacancyId (Group 1) or capacity-gap ID (Group 3). Mandatory unless source is MANUAL. Blank counts as missing.
+          description: >
+            vacancyId (Group 1, the UUID stays as it is) or capacity-gap ID (Group 3). Mandatory unless source is MANUAL. Blank counts as missing.
+            For several positions of one vacancy send one request per position with `<id>#1`, `<id>#2` (proposal).
         roleId:
           type: string
           description: Role ID (UUID) from GET /api/catalogue of the same environment. Shared with Groups 1, 3 and 7.
@@ -435,6 +581,7 @@ components:
         hiringManager:
           type: string
           maxLength: 100
+          description: Name of the Hiring Manager (free text for display, not checked, not resolved). An ID is stored as text but shown as it is.
         requiredSkills:
           type: array
           maxItems: 30
@@ -487,7 +634,7 @@ components:
 
     EventEnvelope:
       type: object
-      required: [eventId, eventType, occurredAt]
+      required: [eventId, eventType, occurredAt, version]
       properties:
         eventId:
           type: string
@@ -500,13 +647,13 @@ components:
           format: date-time
         version:
           type: integer
-          description: Proposal. Counts up per request with every status change. Ignore an event whose version is lower than the one you already hold.
+          description: Counts up per request with every status change (implemented, always sent). Ignore an event whose version is lower than the one you already hold.
 
     RequestStatusChangedEvent:
       allOf:
         - $ref: '#/components/schemas/EventEnvelope'
         - type: object
-          required: [requestId, source, status]
+          required: [requestId, source, sourceReference, status]
           properties:
             eventType:
               const: RequestStatusChanged
@@ -517,19 +664,20 @@ components:
               $ref: '#/components/schemas/RequestSource'
             sourceReference:
               type: string
+              description: Your own ID (vacancyId or capacity-gap ID). Always set in events to Group 1 and Group 3.
             status:
               $ref: '#/components/schemas/RequestStatus'
             previousStatus:
               $ref: '#/components/schemas/RequestStatus'
 
-    ExternalExpertPlannedEvent:
+    ExternalExpertSelectedEvent:
       allOf:
         - $ref: '#/components/schemas/EventEnvelope'
         - type: object
           required: [expertId, requestId, roleId, seniorityLevel, team, startDate, endDate]
           properties:
             eventType:
-              const: ExternalExpertPlanned
+              const: ExternalExpertSelected
             expertId:
               type: string
               description: Expert ID created by Group 7 (for example exp-017). It comes with the offer. No names, so nobody counts the same person twice.
@@ -545,6 +693,23 @@ components:
               $ref: '#/components/schemas/SeniorityLevel'
             team:
               type: string
+              description: Team of the requester. Group 3 knows it as `teamId` (same value).
+            teamId:
+              type: string
+              description: Same value as `team`, for Group 3.
+            departmentId:
+              type: string
+            supplierId:
+              type: string
+              description: Text ID of the supplier at Group 7 (sup-01).
+            contractId:
+              type: string
+              description: Framework contract reference (fc-2027).
+            fte:
+              type: number
+              description: Share of a full-time position (at most 1), if the request had one.
+            onsite:
+              type: boolean
             startDate:
               type: string
               format: date
@@ -560,15 +725,27 @@ components:
           description: Message text, or a list of field errors for status 422.
 
 x-open-questions:
+  - group: 2
+    question: >
+      ExternalExpertSelected (draft, not implemented, needs US-11): which fields do you need to start onboarding of an external expert? We propose expertId (Group 7),
+      requestId, sourceReference, roleId, seniorityLevel, supplierId, contractId, team, departmentId, startDate, endDate, onsite and no personal data. We have no
+      `location` field, only `onsite`. Is that enough? Delivery as HTTPS webhook with X-API-Key: which URL?
+  - group: 5
+    question: >
+      Do you need the agreed daily rate in ExternalExpertSelected? It exists only after the offer/order steps (planned). Do you read the audit trail by polling
+      (`after_id`) once a day? Which entities do you need (contract_version, supplier, role ...)?
   - group: 3
     question: >
       ANSWERED by Group 3 (0.7.0-draft): they send person-days and fte, Team Lead chooses roleId and seniority from our catalogue, Group 3 creates the
       sourceReference, polling for status, one shared event, webhooks, API key per group. STILL OPEN for them: our proposal to split a gap above 1.0 FTE into one request
       per position, each with its own sourceReference (for example gap-123-1, gap-123-2). Is that fine?
   - group: 3
-    question: Planned external capacity (ExternalExpertPlanned) needs the expert selection and comes later. Is it enough for you to get RequestStatusChanged until then?
+    question: Planned external capacity (ExternalExpertSelected) needs the expert selection and comes later. Is it enough for you to get RequestStatusChanged until then?
   - group: 1
-    question: Can you map your positions to our roleId and seniorityLevel? How do you withdraw a vacancy that was filled internally (we propose POST /api/requests/{id}/cancel)?
+    question: >
+      ANSWERED in 0.8.0-draft: authentication (X-API-Key, available now), required event fields, 409 documented, hiringManager is a name, several positions as
+      `<vacancyUUID>#n`. STILL OPEN for you: do you agree with `resubmit` (keeps vacancy UUID), with `cancel` and with the 409 rule? Can you map your positions
+      to our roleId and seniorityLevel? Webhook (which URL) or polling for events?
   - group: 7
     question: >
       Your POST /sourcing-requests goes to all suppliers of the contract. We want to send a request only to the suppliers the Sourcing Manager selected.
@@ -582,7 +759,7 @@ x-open-questions:
       OfferSubmitted: please send us an example of `data`. We need offerId, requestId, supplierId, contractId, expertId, dailyRate and travelSurcharge.
       We will subscribe with POST /webhooks (eventTypes OfferSubmitted). Which fields identify an expert, and is `exp-017` the ID we should show to the Hiring Manager?
   - group: 7
-    question: Authentication between our services (API key or token)? The roleId format is settled, it is a UUID from our catalogue.
+    question: Which authentication do you want for our calls to your API (API key or token)? The roleId format is settled, it is a UUID from our catalogue.
   - group: all
     question: Do events go through a message broker or as HTTP calls (webhooks)? Which URL do we call for you?
 
