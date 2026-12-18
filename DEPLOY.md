@@ -92,7 +92,7 @@ In the cloud the app should not use the development role switch. Add these in Az
 | `APP_USERS` | `sourcing:Pw-One:SOURCING_MANAGER;hiring:Pw-Two:HIRING_MANAGER;guest:Pw-Three:VIEWER` | `name:password:ROLE`, entries separated by `;`. Roles: SOURCING_MANAGER (edits catalogue, suppliers, contracts, rates, approves requests), HIRING_MANAGER (creates requests, everything else read-only), VIEWER = guest (reads everything, changes nothing; give this login to the other groups), CONTRACT_MANAGER (no edit rights yet). The three names above are examples, use your own passwords. Choose your own passwords, one entry per team member |
 | `SECRET_KEY` | a long random text (30+ characters) | Signs the login token. Never put it in the repository |
 | `INTAKE_API_KEY` | a long random text | Optional. Groups 1 and 3 send it as header `X-API-Key` to create requests. Leave it out if they should not write |
-| `API_KEYS` | `group1:<long key>;group3:<long key>` | Optional. One API key per group (header `X-API-Key`, role HIRING_MANAGER: can create requests and read, nothing else). The audit trail shows the group name. Replaces the single `INTAKE_API_KEY`, which still works. Never put keys in the repository or in a chat |
+| `API_KEYS` | `group1:<long key>;group3:<long key>;group5:<long key>:READER` | Optional. One API key per group (header `X-API-Key`). Without a third part the key is a HIRING_MANAGER key (creates requests and reads). With `:READER` the key only reads, but reads everything including suppliers, rates and the audit trail (use it for Group 5). The audit trail shows the group name. Replaces the single `INTAKE_API_KEY`, which still works. Never put keys in the repository or in a chat |
 | `SEED_CATALOGUE` | `true` | Adds the 5 categories, 22 roles and 5 skills per role if they are missing. Changes nothing that exists. Can stay on |
 
 Notes:
@@ -107,3 +107,8 @@ Notes:
 - **Group 7 call:** when a request is sent, the app calls `POST <GROUP7_BASE_URL>/sourcing-requests`. With `ENABLE_GROUP7_SUPPLIERS=true` and no `GROUP7_BASE_URL` this is our own stand-in (`/group7-suppliers/docs` shows what it received: `GET /group7-suppliers/api/v1/sourcing-requests`).
 - **Events** are always stored and can be read with `GET /api/events`. Optional webhook addresses (the event is also posted there; a failing receiver never stops the send): `GROUP1_EVENT_URL`, `GROUP3_EVENT_URL` (status changes of their requests), `GROUP5_EVENT_URL` (KPI event), `GROUP7_EVENT_URL` (RequestSent). Leave them out until the groups give an address.
 - **Start catalogue in the audit trail:** with `SEED_CATALOGUE=true` every category and role that has no audit entry gets one `CREATE` entry under the name `abbasi` (change with `SEED_ACTOR`), also the ones added before. Nothing is written twice.
+
+
+## Addresses (since 15.12.2026)
+- `https://<app>.azurewebsites.net/` redirects to `/docs`, the API page. This is the only link for the other groups (they call the API with the header `X-API-Key`).
+- `https://<app>.azurewebsites.net/app/` is our web app with the login page, for Group 6 and the guest login.

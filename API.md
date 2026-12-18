@@ -382,7 +382,7 @@ Open with Group 7: `/sourcing-requests` and the `RequestSent` event. Group 7 is 
 - Group 3 sends `POST /api/requests` with `source` = `GROUP3_CAPACITY_GAP`, `sourceReference` (their capacity-gap ID), `teamId`, `startDate`, `endDate`, `fte`, `volumePersonDays`, `responseDeadline`, and `roleId` + `seniorityLevel` chosen by the Team Lead from `GET /api/catalogue` (we are the only owner of roles, Group 3 keeps no copy).
 - One request is one position, `fte` is at most 1. A gap of 1.5 FTE is sent as two requests (1.0 and 0.5) with different `sourceReference` (`gap-123-1`, `gap-123-2`). This is our proposal, the team confirms it.
 - Status: Group 3 polls `GET /api/requests?source=GROUP3_CAPACITY_GAP&sourceReference=...` or `GET /api/requests/{requestId}`. The event `RequestStatusChanged` also carries `teamId`, `startDate`, `endDate`, `fte` (webhook address `GROUP3_EVENT_URL`, or `GET /api/events`).
-- Planned external capacity (`ExternalExpertPlanned`, one shared event with `sourceReference`, `teamId`, `startDate`, `endDate`, `fte`) needs the expert selection (US-11). **Not implemented yet.**
+- Planned external capacity (`ExternalExpertSelected`, called ExternalExpertPlanned before, one shared event with `sourceReference`, `teamId`, `startDate`, `endDate`, `fte`) needs the expert selection (US-11). **Not implemented yet.**
 - Authentication: one API key per group in the header `X-API-Key`. We set them in the environment variable `API_KEYS` (`group1:key1;group3:key3`), the audit trail then shows `group1` or `group3`. Keys are given out in a private message, never in a channel.
 
 ## Group 1 (vacancies) - answers in version 0.8.0-draft
@@ -395,3 +395,13 @@ Open with Group 7: `/sourcing-requests` and the `RequestSent` event. Group 7 is 
 - **`hiringManager`:** free text up to 100 characters, a name for display. Not checked, not resolved.
 - **Events:** `RequestStatusChanged` always carries `eventId`, `eventType`, `occurredAt`, `version`, `requestId`, `source`, `sourceReference`, `status`, `previousStatus` (and `teamId`, `startDate`, `endDate`, `fte`). In the interface draft `version` and `sourceReference` are marked required.
 - **Cancel (proposal, not implemented):** `POST /api/requests/{requestId}/cancel`.
+
+## Group 5 (analytics) - read-only access, version 0.9.0-draft
+
+- **Base URL:** the address of our Azure test environment. It is given in a private message, together with the key. The main address opens the API page (`/docs`).
+- **Authentication:** header `X-API-Key: <key of Group 5>`. The key has the role `READER`: it reads the role catalogue, seniority levels, suppliers, framework contracts, contract versions, contract rates, requests, events and the **audit trail**. It cannot create or change anything (`403`). Wrong or missing key: `401`. Keys of other groups cannot read the audit trail.
+- **Setup on our side:** Azure setting `API_KEYS` = `group1:<key>;group3:<key>;group5:<key>:READER` (the third part is the role; without it the key is a Hiring Manager key that may create requests).
+- **Endpoints for the connector:** `GET /api/catalogue` (also `GET /api/seniority-levels`), `GET /api/suppliers`, `GET /api/framework-contracts`, `GET /api/framework-contracts/{id}/versions`, `GET /api/contract-versions/{id}`, `GET /api/contract-versions/{id}/rates`. Real example answers (fictional data): `docs/group5/SAMPLE_RESPONSES.md` and `docs/group5/sample-responses.json`. They are generated from the code with `python make_sample_responses.py` in the `backend` folder.
+- **Audit trail:** `GET /api/audit-log?after_id=<last id>&limit=500` (oldest first, store the highest `id`), optional `entity=contract_version&entity=supplier`. Entries: `id`, `created_at`, `actor`, `entity`, `entity_id`, `action`, `detail`.
+- **Field names:** the Sprint 1 and 2 endpoints above use `snake_case`, the request endpoints and the events use `camelCase`.
+- **ExternalExpertSelected (draft, NOT implemented):** the one shared event for an expert that was selected (it replaces the name `ExternalExpertPlanned`). Needs the expert selection (US-11). Fields and receivers (Groups 2, 3, 4) are drafted in the interface draft and still to be agreed. Until it exists nothing is sent.

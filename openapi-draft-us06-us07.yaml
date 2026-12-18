@@ -1,13 +1,24 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-  version: 0.8.0-draft
+  version: 0.9.0-draft
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
-    Status (0.8.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
+    Status (0.9.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
     `GET /api/events`, and the events RequestStatusChanged, RequestSent, RequestSentKpi) are IMPLEMENTED in our backend. `cancel` and the
     duplicate/changed-payload rule (409) and `resubmit` are still proposals.
     Please comment on field names, status values and event names. Changing a field name in the implemented part is cheap now.
+
+    Changes since 0.8.0-draft (questions of Group 5):
+    - Read-only API key for another group (role READER): reads the catalogue, suppliers, contracts, versions, rates, requests, events AND the audit trail
+      (`GET /api/audit-log`, with `after_id` as change feed). It cannot create or change anything (403). Other group keys cannot read the audit trail.
+      Keys are handed over in a private message.
+    - Real sample answers of the catalogue, suppliers, contracts, versions, rates and the audit log: `docs/group5/SAMPLE_RESPONSES.md` and
+      `docs/group5/sample-responses.json` (generated from the running code, fictional data).
+    - The event for a selected external expert is now defined as a DRAFT (schema `ExternalExpertSelectedEvent`, webhook `ExternalExpertSelected`). It is the ONE
+      shared event that was called `ExternalExpertSelected` before (Group 3 agreed to one shared event). It is NOT implemented: it needs the expert selection
+      (US-11). Receivers: Group 2 (onboarding), Group 3 (capacity), Group 4. Delivery: HTTPS webhook with the header `X-API-Key` (as Group 2 proposed) or `GET /api/events`.
+      Which fields each group needs is open, see `x-open-questions`.
 
     Changes since 0.7.0-draft (answers of Group 1):
     - Authentication: ONE mechanism for other groups, the header `X-API-Key` (one key per calling group, handed over in a private message). It is available NOW
@@ -34,7 +45,7 @@ info:
       Polling `GET /api/requests/{requestId}` also works.
     - `RequestStatusChanged` for Group 3 also contains `teamId`, `startDate`, `endDate` and `fte`.
     - One API key per calling group: header `X-API-Key`. The key of Group 3 shows as `group3` in our audit trail. We hand the key over in a private message.
-    - Planned external capacity for your outlook (start and end date per team): planned as ONE shared event `ExternalExpertPlanned` with
+    - Planned external capacity for your outlook (start and end date per team): planned as ONE shared event `ExternalExpertSelected` with
       `sourceReference`, `teamId`, `startDate`, `endDate`, `fte`. It needs the expert selection (US-11), so it is NOT implemented yet. Until then
       `RequestStatusChanged` tells you which requests are approved and sent. Delivery: HTTP webhook (you give us the URL in your Module 3) or `GET /api/events`.
 
@@ -60,7 +71,7 @@ info:
     - Group 1 and Group 3 read the status with `GET /api/requests/{requestId}` or by the event `RequestStatusChanged`.
     - Group 7 (Expert Supplier): we call their REST API (`POST /sourcing-requests`, `POST /offers/{offerId}/decision`) and they send us offers
       (event `OfferSubmitted`). See `x-group7-integration` at the end of this file. This follows the contract `docs/group7/openapi.yaml` (0.1.0-draft).
-    - Group 3 receives the event `ExternalExpertPlanned` (details are part of US-11).
+    - Group 2, Group 3 and Group 4 receive the event `ExternalExpertSelected` when an expert is selected (draft, part of US-11, not implemented).
 
     Conventions: JSON, camelCase field names (same as Group 7), dates in ISO 8601 (YYYY-MM-DD), timestamps in UTC.
     IDs: our own request IDs are UUIDs. `supplierId` and `contractId` (framework contract) are text IDs of Group 7 (sup-01, fc-2027). `roleId` is a UUID from our catalogue
@@ -448,18 +459,18 @@ webhooks:
       responses:
         '202':
           description: Accepted
-  ExternalExpertPlanned:
+  ExternalExpertSelected:
     post:
-      summary: Group 6 to Group 3 - an expert is planned for a request (details in US-11)
+      summary: Group 6 to Groups 2, 3 and 4 - an expert is selected for a request (draft, details in US-11, not implemented)
       description: |
-        Draft of the payload so Group 3 can plan their capacity outlook. Contains no rates and no personal data beyond the expert ID.
+        Draft of the payload so Group 3 can plan their capacity outlook and Group 2 can prepare the onboarding. Contains no rates and no personal data beyond the expert ID.
         Changes and cancellations will use ExternalExpertChanged and ExternalExpertCancelled with the same fields.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ExternalExpertPlannedEvent'
+              $ref: '#/components/schemas/ExternalExpertSelectedEvent'
       responses:
         '202':
           description: Accepted
@@ -473,7 +484,7 @@ components:
       description: >
         One key per calling group (Group 1, Group 3 ...), handed over in a private message. With it a group creates requests and reads requests,
         the role catalogue and the events. It cannot change our catalogue, suppliers, contracts or rates. HTTP header names are not case sensitive,
-        so `X-Api-Key` works too. Wrong or missing key: 401.
+        so `X-Api-Key` works too. Wrong or missing key: 401. A key of role READER (for example Group 5) may only read, but also reads the audit trail.
   parameters:
     RequestId:
       name: requestId
@@ -659,14 +670,14 @@ components:
             previousStatus:
               $ref: '#/components/schemas/RequestStatus'
 
-    ExternalExpertPlannedEvent:
+    ExternalExpertSelectedEvent:
       allOf:
         - $ref: '#/components/schemas/EventEnvelope'
         - type: object
           required: [expertId, requestId, roleId, seniorityLevel, team, startDate, endDate]
           properties:
             eventType:
-              const: ExternalExpertPlanned
+              const: ExternalExpertSelected
             expertId:
               type: string
               description: Expert ID created by Group 7 (for example exp-017). It comes with the offer. No names, so nobody counts the same person twice.
@@ -682,6 +693,23 @@ components:
               $ref: '#/components/schemas/SeniorityLevel'
             team:
               type: string
+              description: Team of the requester. Group 3 knows it as `teamId` (same value).
+            teamId:
+              type: string
+              description: Same value as `team`, for Group 3.
+            departmentId:
+              type: string
+            supplierId:
+              type: string
+              description: Text ID of the supplier at Group 7 (sup-01).
+            contractId:
+              type: string
+              description: Framework contract reference (fc-2027).
+            fte:
+              type: number
+              description: Share of a full-time position (at most 1), if the request had one.
+            onsite:
+              type: boolean
             startDate:
               type: string
               format: date
@@ -697,13 +725,22 @@ components:
           description: Message text, or a list of field errors for status 422.
 
 x-open-questions:
+  - group: 2
+    question: >
+      ExternalExpertSelected (draft, not implemented, needs US-11): which fields do you need to start onboarding of an external expert? We propose expertId (Group 7),
+      requestId, sourceReference, roleId, seniorityLevel, supplierId, contractId, team, departmentId, startDate, endDate, onsite and no personal data. We have no
+      `location` field, only `onsite`. Is that enough? Delivery as HTTPS webhook with X-API-Key: which URL?
+  - group: 5
+    question: >
+      Do you need the agreed daily rate in ExternalExpertSelected? It exists only after the offer/order steps (planned). Do you read the audit trail by polling
+      (`after_id`) once a day? Which entities do you need (contract_version, supplier, role ...)?
   - group: 3
     question: >
       ANSWERED by Group 3 (0.7.0-draft): they send person-days and fte, Team Lead chooses roleId and seniority from our catalogue, Group 3 creates the
       sourceReference, polling for status, one shared event, webhooks, API key per group. STILL OPEN for them: our proposal to split a gap above 1.0 FTE into one request
       per position, each with its own sourceReference (for example gap-123-1, gap-123-2). Is that fine?
   - group: 3
-    question: Planned external capacity (ExternalExpertPlanned) needs the expert selection and comes later. Is it enough for you to get RequestStatusChanged until then?
+    question: Planned external capacity (ExternalExpertSelected) needs the expert selection and comes later. Is it enough for you to get RequestStatusChanged until then?
   - group: 1
     question: >
       ANSWERED in 0.8.0-draft: authentication (X-API-Key, available now), required event fields, 409 documented, hiringManager is a name, several positions as

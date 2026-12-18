@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..audit import log
-from ..auth import User, require_sourcing_manager
+from ..auth import User, require_audit_reader, require_sourcing_manager
 from ..database import get_db
 from ..models import AuditLog, Role, RoleCategory, RoleSkill, SeniorityLevel
 from ..schemas import (
@@ -264,7 +264,7 @@ def list_audit_log(
         description="Change feed: only entries with a larger id than this, oldest first. "
         "Store the last id you processed and pass it here to get only new changes.",
     ),
-    _: User = Depends(require_sourcing_manager),
+    _: User = Depends(require_audit_reader),
     db: Session = Depends(get_db),
 ):
     limit = max(1, min(limit, 500))

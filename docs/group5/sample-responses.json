@@ -1,0 +1,373 @@
+[
+  {
+    "title": "Role catalogue (categories, roles, skills)",
+    "method": "GET",
+    "path": "/api/catalogue",
+    "status": 200,
+    "note": "Shortened to one category with two roles. The real answer lists all 5 categories and 22 roles.",
+    "totalItems": null,
+    "response": {
+      "categories": [
+        {
+          "id": "c3014b64-3730-4cd5-9c3f-928a63752a8c",
+          "name": "Consulting",
+          "roles": [
+            {
+              "id": "e0ab922f-8a09-4a92-9276-275ae99f5729",
+              "name": "Agile Coach",
+              "skills": [
+                "Agile transformation",
+                "Change management",
+                "Kanban",
+                "Scaled agile (SAFe)",
+                "Workshop facilitation"
+              ]
+            },
+            {
+              "id": "72c01604-689e-4902-bf2f-356cd57d99c3",
+              "name": "Business Analyst",
+              "skills": [
+                "Process modelling (BPMN)",
+                "Requirements analysis",
+                "SQL basics",
+                "Stakeholder management",
+                "User acceptance testing"
+              ]
+            }
+          ]
+        }
+      ],
+      "seniority_levels": [
+        {
+          "code": "JUNIOR",
+          "label": "Junior"
+        },
+        {
+          "code": "SENIOR",
+          "label": "Senior"
+        },
+        {
+          "code": "EXPERT",
+          "label": "Expert"
+        }
+      ]
+    }
+  },
+  {
+    "title": "Seniority levels",
+    "method": "GET",
+    "path": "/api/seniority-levels",
+    "status": 200,
+    "note": null,
+    "totalItems": null,
+    "response": [
+      {
+        "code": "JUNIOR",
+        "label": "Junior"
+      },
+      {
+        "code": "SENIOR",
+        "label": "Senior"
+      },
+      {
+        "code": "EXPERT",
+        "label": "Expert"
+      }
+    ]
+  },
+  {
+    "title": "Suppliers (list)",
+    "method": "GET",
+    "path": "/api/suppliers",
+    "status": 200,
+    "note": null,
+    "totalItems": null,
+    "response": [
+      {
+        "id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+        "name": "Northwind Experts GmbH",
+        "active": true,
+        "selectable": true,
+        "not_selectable_reason": null,
+        "current_contract": {
+          "id": "420b7b7a-681d-447c-abb9-767399312c01",
+          "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+          "reference": "fc-2027",
+          "title": "Framework contract IT experts 2027",
+          "valid_from": "2026-11-18",
+          "valid_to": "2027-11-13",
+          "status": "ACTIVE"
+        },
+        "contracts": [
+          {
+            "id": "420b7b7a-681d-447c-abb9-767399312c01",
+            "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+            "reference": "fc-2027",
+            "title": "Framework contract IT experts 2027",
+            "valid_from": "2026-11-18",
+            "valid_to": "2027-11-13",
+            "status": "ACTIVE"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "One supplier",
+    "method": "GET",
+    "path": "/api/suppliers/fa89cf32-172f-4f1f-8a08-7c3905123f61",
+    "status": 200,
+    "note": null,
+    "totalItems": null,
+    "response": {
+      "id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+      "name": "Northwind Experts GmbH",
+      "active": true,
+      "selectable": true,
+      "not_selectable_reason": null,
+      "current_contract": {
+        "id": "420b7b7a-681d-447c-abb9-767399312c01",
+        "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+        "reference": "fc-2027",
+        "title": "Framework contract IT experts 2027",
+        "valid_from": "2026-11-18",
+        "valid_to": "2027-11-13",
+        "status": "ACTIVE"
+      },
+      "contracts": [
+        {
+          "id": "420b7b7a-681d-447c-abb9-767399312c01",
+          "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+          "reference": "fc-2027",
+          "title": "Framework contract IT experts 2027",
+          "valid_from": "2026-11-18",
+          "valid_to": "2027-11-13",
+          "status": "ACTIVE"
+        }
+      ]
+    }
+  },
+  {
+    "title": "Framework contracts (list)",
+    "method": "GET",
+    "path": "/api/framework-contracts",
+    "status": 200,
+    "note": null,
+    "totalItems": null,
+    "response": [
+      {
+        "id": "420b7b7a-681d-447c-abb9-767399312c01",
+        "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+        "reference": "fc-2027",
+        "title": "Framework contract IT experts 2027",
+        "valid_from": "2026-11-18",
+        "valid_to": "2027-11-13",
+        "status": "ACTIVE"
+      }
+    ]
+  },
+  {
+    "title": "One framework contract",
+    "method": "GET",
+    "path": "/api/framework-contracts/420b7b7a-681d-447c-abb9-767399312c01",
+    "status": 200,
+    "note": null,
+    "totalItems": null,
+    "response": {
+      "id": "420b7b7a-681d-447c-abb9-767399312c01",
+      "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+      "reference": "fc-2027",
+      "title": "Framework contract IT experts 2027",
+      "valid_from": "2026-11-18",
+      "valid_to": "2027-11-13",
+      "status": "ACTIVE"
+    }
+  },
+  {
+    "title": "Contract versions of one contract",
+    "method": "GET",
+    "path": "/api/framework-contracts/420b7b7a-681d-447c-abb9-767399312c01/versions",
+    "status": 200,
+    "note": null,
+    "totalItems": null,
+    "response": [
+      {
+        "id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
+        "framework_contract_id": "420b7b7a-681d-447c-abb9-767399312c01",
+        "version_number": 1,
+        "version_date": "2026-12-18",
+        "status": "ACTIVE",
+        "travel_surcharge_cap": 60.0,
+        "editable": false,
+        "rates": [
+          {
+            "role_id": "e0ab922f-8a09-4a92-9276-275ae99f5729",
+            "role_name": "Agile Coach",
+            "seniority": "EXPERT",
+            "max_daily_rate": 1150.0,
+            "currency": "EUR"
+          },
+          {
+            "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+            "role_name": "Backend Developer",
+            "seniority": "JUNIOR",
+            "max_daily_rate": 620.0,
+            "currency": "EUR"
+          },
+          {
+            "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+            "role_name": "Backend Developer",
+            "seniority": "SENIOR",
+            "max_daily_rate": 880.0,
+            "currency": "EUR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "One contract version (with its rates)",
+    "method": "GET",
+    "path": "/api/contract-versions/650ccd1e-c41c-418a-b78c-1408ae09cdb1",
+    "status": 200,
+    "note": null,
+    "totalItems": null,
+    "response": {
+      "id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
+      "framework_contract_id": "420b7b7a-681d-447c-abb9-767399312c01",
+      "version_number": 1,
+      "version_date": "2026-12-18",
+      "status": "ACTIVE",
+      "travel_surcharge_cap": 60.0,
+      "editable": false,
+      "rates": [
+        {
+          "role_id": "e0ab922f-8a09-4a92-9276-275ae99f5729",
+          "role_name": "Agile Coach",
+          "seniority": "EXPERT",
+          "max_daily_rate": 1150.0,
+          "currency": "EUR"
+        },
+        {
+          "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+          "role_name": "Backend Developer",
+          "seniority": "JUNIOR",
+          "max_daily_rate": 620.0,
+          "currency": "EUR"
+        },
+        {
+          "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+          "role_name": "Backend Developer",
+          "seniority": "SENIOR",
+          "max_daily_rate": 880.0,
+          "currency": "EUR"
+        }
+      ]
+    }
+  },
+  {
+    "title": "Contract rates of one version",
+    "method": "GET",
+    "path": "/api/contract-versions/650ccd1e-c41c-418a-b78c-1408ae09cdb1/rates",
+    "status": 200,
+    "note": null,
+    "totalItems": null,
+    "response": [
+      {
+        "role_id": "e0ab922f-8a09-4a92-9276-275ae99f5729",
+        "role_name": "Agile Coach",
+        "seniority": "EXPERT",
+        "max_daily_rate": 1150.0,
+        "currency": "EUR"
+      },
+      {
+        "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+        "role_name": "Backend Developer",
+        "seniority": "JUNIOR",
+        "max_daily_rate": 620.0,
+        "currency": "EUR"
+      },
+      {
+        "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+        "role_name": "Backend Developer",
+        "seniority": "SENIOR",
+        "max_daily_rate": 880.0,
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "title": "Audit log (the 3 newest entries)",
+    "method": "GET",
+    "path": "/api/audit-log?limit=3",
+    "status": 200,
+    "note": null,
+    "totalItems": null,
+    "response": [
+      {
+        "id": 55,
+        "created_at": "2026-12-18T21:30:30.859267",
+        "actor": "abbasi",
+        "entity": "contract_version",
+        "entity_id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
+        "action": "ACTIVATE",
+        "detail": "version 1 of fc-2027"
+      },
+      {
+        "id": 54,
+        "created_at": "2026-12-18T21:30:30.849561",
+        "actor": "abbasi",
+        "entity": "contract_version",
+        "entity_id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
+        "action": "UPDATE",
+        "detail": "version 1: 3 rate(s) saved, travel cap 60.0"
+      },
+      {
+        "id": 53,
+        "created_at": "2026-12-18T21:30:30.836774",
+        "actor": "abbasi",
+        "entity": "contract_version",
+        "entity_id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
+        "action": "CREATE",
+        "detail": "fc-2027, version 1, status DRAFT"
+      }
+    ]
+  },
+  {
+    "title": "Audit log as change feed (entries after id 0, oldest first, 3 entries)",
+    "method": "GET",
+    "path": "/api/audit-log?after_id=0&limit=3",
+    "status": 200,
+    "note": "Store the highest `id` you processed and send it as `after_id` next time.",
+    "totalItems": null,
+    "response": [
+      {
+        "id": 1,
+        "created_at": "2026-12-18T21:30:30.615430",
+        "actor": "abbasi",
+        "entity": "role",
+        "entity_id": "5d0e81e5-1c23-4e8e-804e-d379179a4dbe",
+        "action": "UPDATE_SKILLS",
+        "detail": "skills of 'Frontend Developer': none -> React, TypeScript, HTML and CSS, Accessibility, Frontend testing"
+      },
+      {
+        "id": 2,
+        "created_at": "2026-12-18T21:30:30.615434",
+        "actor": "abbasi",
+        "entity": "role",
+        "entity_id": "5d0e81e5-1c23-4e8e-804e-d379179a4dbe",
+        "action": "CREATE",
+        "detail": "name=Frontend Developer, category=Development"
+      },
+      {
+        "id": 3,
+        "created_at": "2026-12-18T21:30:30.618245",
+        "actor": "abbasi",
+        "entity": "role",
+        "entity_id": "7be4fbc4-ceb4-4f53-82c8-530ab78244b1",
+        "action": "UPDATE_SKILLS",
+        "detail": "skills of 'Mobile Developer': none -> Android (Kotlin), iOS (Swift), Flutter, Mobile UI design, App store release"
+      }
+    ]
+  }
+]

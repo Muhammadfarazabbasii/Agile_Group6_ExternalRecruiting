@@ -168,6 +168,7 @@ backend/app/
   schemas_versions.py     shapes for versions, rates (currency mandatory) and comparison
 backend/tests/            one test file per story (test_group7.py: take-over with a fake Group 7;
                           test_versions.py: status rules, one ACTIVE version, blocked edits, roles)
+docs/group5/              Real sample answers of our API for Group 5 (made by backend/make_sample_responses.py)
 docs/group7/              Group 7's API contract (openapi.yaml, openapi.json) and their examples
 frontend/src/
   App.jsx                 header, user switch, tabs (one line per page)
@@ -340,7 +341,7 @@ Still open: `/sourcing-requests` and the `RequestSent` event. Group 7 is waiting
 ## Skills per role, login (added after US-06)
 
 - **Skills:** every role has a list of skills (start catalogue: 5 per role, 22 roles in 5 categories, see `backend/app/seed_catalogue.py`). `GET /api/catalogue` returns them with the roles, `PUT /api/roles/{id}/skills` replaces the list (Sourcing Manager). In the request form the skills are a drop-down with check boxes and **at least one must be chosen** when the role has a list. The API refuses skills that are not on the list (422, with the allowed ones). Roles without a list keep free text.
-- **Login:** `AUTH_MODE=login` turns on user name and password (`POST /api/auth/login`, token valid 12 hours). Users come from `APP_USERS` (Sourcing Manager edits, Hiring Manager creates requests, guest user VIEWER only reads); without a login the full-screen login page "GHAR" is shown and the API answers 401. Groups 1 and 3 can create requests with `X-API-Key` if `API_KEYS` (one key per group, `group1:key;group3:key`) or the single `INTAKE_API_KEY` is set. Without `AUTH_MODE` the role switch for local work stays. Details in `DEPLOY.md`.
+- **Login:** `AUTH_MODE=login` turns on user name and password (`POST /api/auth/login`, token valid 12 hours). Users come from `APP_USERS` (Sourcing Manager edits, Hiring Manager creates requests, guest user VIEWER only reads); without a login the full-screen login page "GHAR" is shown and the API answers 401. Groups 1 and 3 can create requests with `X-API-Key` if `API_KEYS` (one key per group, `group1:key;group3:key`) or the single `INTAKE_API_KEY` is set. The web app is served under `/app/`; the main address of the backend opens the API page `/docs` (the link for the other groups). Without `AUTH_MODE` the role switch for local work stays. Details in `DEPLOY.md`.
 - 310 tests (login, tokens, guest user, API key, skills, start catalogue).
 
 

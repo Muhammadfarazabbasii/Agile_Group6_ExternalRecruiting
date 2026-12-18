@@ -102,17 +102,26 @@ def check_login(username: str, password: str) -> User | None:
     return None
 
 
-def api_key_owner(candidate: str) -> str | None:
-    """Name of the group that owns this API key. `API_KEYS` holds one key per group, e.g. `group1:key1;group3:key3`
-    (the audit trail then shows group1 or group3). The old single `INTAKE_API_KEY` still works as user `intake-api`."""
-    found: str | None = None
-    entries = [pair.split(":", 1) for pair in os.getenv("API_KEYS", "").split(";") if ":" in pair]
+READER = "READER"  # only for API keys: reads everything (also suppliers, rates, audit trail, events), changes nothing
+API_KEY_ROLES = {HIRING_MANAGER, READER}
+
+
+def api_key_owner(candidate: str) -> User | None:
+    """The group that owns this API key. `API_KEYS` holds one key per group: `name:key` or `name:key:ROLE`, entries
+    separated by `;`, for example `group1:key1;group3:key3;group5:key5:READER`. Without a role the key is a
+    HIRING_MANAGER (may create requests and read). READER may only read (no requests, no catalogue changes).
+    The audit trail shows the name. The old single `INTAKE_API_KEY` still works as user `intake-api`."""
+    found: User | None = None
+    entries = [pair.strip().split(":") for pair in os.getenv("API_KEYS", "").split(";") if pair.count(":") >= 1]
     entries.append(["intake-api", os.getenv("INTAKE_API_KEY", "")])
-    for name, key in entries:
-        name, key = name.strip(), key.strip()
+    for parts in entries:
+        name, key = parts[0].strip(), parts[1].strip()
+        role = parts[2].strip().upper() if len(parts) > 2 and parts[2].strip() else HIRING_MANAGER
+        if role not in API_KEY_ROLES:
+            continue  # an unknown role never gives access
         # compare every key, so the time does not show which one matched
         if key and hmac.compare_digest(candidate.encode(), key.encode()) and found is None:
-            found = name
+            found = User(name=name, role=role)
     return found
 
 
@@ -133,15 +142,22 @@ def current_user(
             raise HTTPException(status_code=401, detail="Your login has expired or is not valid. Please log in again")
         return user
     if x_api_key:
-        name = api_key_owner(x_api_key)
-        if name:
-            return User(name=name, role=HIRING_MANAGER)
+        owner = api_key_owner(x_api_key)
+        if owner:
+            return owner
     raise HTTPException(status_code=401, detail="Please log in")
 
 
 def require_sourcing_manager(user: User = Depends(current_user)) -> User:
     if user.role != SOURCING_MANAGER:
         raise HTTPException(status_code=403, detail="Only a Sourcing Manager can change the role catalogue")
+    return user
+
+
+def require_audit_reader(user: User = Depends(current_user)) -> User:
+    """The audit trail is for the Sourcing Manager and for the read-only API key of another group (role READER)."""
+    if user.role not in (SOURCING_MANAGER, READER):
+        raise HTTPException(status_code=403, detail="Only a Sourcing Manager or a read-only key can read the audit trail")
     return user
 
 

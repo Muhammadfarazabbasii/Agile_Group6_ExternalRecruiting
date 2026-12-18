@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .auth import current_user, require_staff
@@ -69,8 +70,15 @@ if os.getenv("ENABLE_GROUP7_SUPPLIERS", "").lower() in ("1", "true", "yes"):
 
     app.mount("/group7-suppliers", group7_suppliers_app)
 
+# The address of the app itself (/) shows the API page for the other groups (/docs), like the API of the other groups.
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/docs")
+
+
 # Cloud: the deploy workflow copies the built React app into backend/static. If that folder exists, the API
-# also serves the web pages, so frontend and API share one address. Must stay the last route (it matches "/").
+# also serves the web pages, under /app (so the login page is not what the other groups see on the main address).
+FRONTEND_PATH = "/app"
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 if (STATIC_DIR / "index.html").is_file():
-    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="frontend")
+    app.mount(FRONTEND_PATH, StaticFiles(directory=STATIC_DIR, html=True), name="frontend")
