@@ -13,11 +13,11 @@ _Shortened to one category with two roles. The real answer lists all 5 categorie
 {
   "categories": [
     {
-      "id": "c3014b64-3730-4cd5-9c3f-928a63752a8c",
+      "id": "3566f4c7-4cb6-4480-8d73-d86c8b79dd5b",
       "name": "Consulting",
       "roles": [
         {
-          "id": "e0ab922f-8a09-4a92-9276-275ae99f5729",
+          "id": "9b561e6c-fc0b-4559-a002-533c4f7111e4",
           "name": "Agile Coach",
           "skills": [
             "Agile transformation",
@@ -28,7 +28,7 @@ _Shortened to one category with two roles. The real answer lists all 5 categorie
           ]
         },
         {
-          "id": "72c01604-689e-4902-bf2f-356cd57d99c3",
+          "id": "394a9928-3fbd-4add-b26d-cc5012dbd995",
           "name": "Business Analyst",
           "skills": [
             "Process modelling (BPMN)",
@@ -86,28 +86,28 @@ _Shortened to one category with two roles. The real answer lists all 5 categorie
 ```json
 [
   {
-    "id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+    "id": "4d699c83-7c46-4768-a491-a9fa73644465",
     "name": "Northwind Experts GmbH",
     "active": true,
     "selectable": true,
     "not_selectable_reason": null,
     "current_contract": {
-      "id": "420b7b7a-681d-447c-abb9-767399312c01",
-      "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+      "id": "8b290cdf-7b0c-46b0-abca-b7830537b010",
+      "supplier_id": "4d699c83-7c46-4768-a491-a9fa73644465",
       "reference": "fc-2027",
       "title": "Framework contract IT experts 2027",
-      "valid_from": "2026-11-18",
-      "valid_to": "2027-11-13",
+      "valid_from": "2026-11-19",
+      "valid_to": "2027-11-14",
       "status": "ACTIVE"
     },
     "contracts": [
       {
-        "id": "420b7b7a-681d-447c-abb9-767399312c01",
-        "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+        "id": "8b290cdf-7b0c-46b0-abca-b7830537b010",
+        "supplier_id": "4d699c83-7c46-4768-a491-a9fa73644465",
         "reference": "fc-2027",
         "title": "Framework contract IT experts 2027",
-        "valid_from": "2026-11-18",
-        "valid_to": "2027-11-13",
+        "valid_from": "2026-11-19",
+        "valid_to": "2027-11-14",
         "status": "ACTIVE"
       }
     ]
@@ -117,32 +117,32 @@ _Shortened to one category with two roles. The real answer lists all 5 categorie
 
 ## One supplier
 
-`GET /api/suppliers/fa89cf32-172f-4f1f-8a08-7c3905123f61` -> HTTP 200
+`GET /api/suppliers/4d699c83-7c46-4768-a491-a9fa73644465` -> HTTP 200
 
 ```json
 {
-  "id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+  "id": "4d699c83-7c46-4768-a491-a9fa73644465",
   "name": "Northwind Experts GmbH",
   "active": true,
   "selectable": true,
   "not_selectable_reason": null,
   "current_contract": {
-    "id": "420b7b7a-681d-447c-abb9-767399312c01",
-    "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+    "id": "8b290cdf-7b0c-46b0-abca-b7830537b010",
+    "supplier_id": "4d699c83-7c46-4768-a491-a9fa73644465",
     "reference": "fc-2027",
     "title": "Framework contract IT experts 2027",
-    "valid_from": "2026-11-18",
-    "valid_to": "2027-11-13",
+    "valid_from": "2026-11-19",
+    "valid_to": "2027-11-14",
     "status": "ACTIVE"
   },
   "contracts": [
     {
-      "id": "420b7b7a-681d-447c-abb9-767399312c01",
-      "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+      "id": "8b290cdf-7b0c-46b0-abca-b7830537b010",
+      "supplier_id": "4d699c83-7c46-4768-a491-a9fa73644465",
       "reference": "fc-2027",
       "title": "Framework contract IT experts 2027",
-      "valid_from": "2026-11-18",
-      "valid_to": "2027-11-13",
+      "valid_from": "2026-11-19",
+      "valid_to": "2027-11-14",
       "status": "ACTIVE"
     }
   ]
@@ -156,12 +156,12 @@ _Shortened to one category with two roles. The real answer lists all 5 categorie
 ```json
 [
   {
-    "id": "420b7b7a-681d-447c-abb9-767399312c01",
-    "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+    "id": "8b290cdf-7b0c-46b0-abca-b7830537b010",
+    "supplier_id": "4d699c83-7c46-4768-a491-a9fa73644465",
     "reference": "fc-2027",
     "title": "Framework contract IT experts 2027",
-    "valid_from": "2026-11-18",
-    "valid_to": "2027-11-13",
+    "valid_from": "2026-11-19",
+    "valid_to": "2027-11-14",
     "status": "ACTIVE"
   }
 ]
@@ -169,51 +169,51 @@ _Shortened to one category with two roles. The real answer lists all 5 categorie
 
 ## One framework contract
 
-`GET /api/framework-contracts/420b7b7a-681d-447c-abb9-767399312c01` -> HTTP 200
+`GET /api/framework-contracts/8b290cdf-7b0c-46b0-abca-b7830537b010` -> HTTP 200
 
 ```json
 {
-  "id": "420b7b7a-681d-447c-abb9-767399312c01",
-  "supplier_id": "fa89cf32-172f-4f1f-8a08-7c3905123f61",
+  "id": "8b290cdf-7b0c-46b0-abca-b7830537b010",
+  "supplier_id": "4d699c83-7c46-4768-a491-a9fa73644465",
   "reference": "fc-2027",
   "title": "Framework contract IT experts 2027",
-  "valid_from": "2026-11-18",
-  "valid_to": "2027-11-13",
+  "valid_from": "2026-11-19",
+  "valid_to": "2027-11-14",
   "status": "ACTIVE"
 }
 ```
 
 ## Contract versions of one contract
 
-`GET /api/framework-contracts/420b7b7a-681d-447c-abb9-767399312c01/versions` -> HTTP 200
+`GET /api/framework-contracts/8b290cdf-7b0c-46b0-abca-b7830537b010/versions` -> HTTP 200
 
 ```json
 [
   {
-    "id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
-    "framework_contract_id": "420b7b7a-681d-447c-abb9-767399312c01",
+    "id": "072fa327-6874-406d-aef7-c5c93887598d",
+    "framework_contract_id": "8b290cdf-7b0c-46b0-abca-b7830537b010",
     "version_number": 1,
-    "version_date": "2026-12-18",
+    "version_date": "2026-12-19",
     "status": "ACTIVE",
     "travel_surcharge_cap": 60.0,
     "editable": false,
     "rates": [
       {
-        "role_id": "e0ab922f-8a09-4a92-9276-275ae99f5729",
+        "role_id": "9b561e6c-fc0b-4559-a002-533c4f7111e4",
         "role_name": "Agile Coach",
         "seniority": "EXPERT",
         "max_daily_rate": 1150.0,
         "currency": "EUR"
       },
       {
-        "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+        "role_id": "e10f2d6c-64af-48f3-a1aa-94bb1e209578",
         "role_name": "Backend Developer",
         "seniority": "JUNIOR",
         "max_daily_rate": 620.0,
         "currency": "EUR"
       },
       {
-        "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+        "role_id": "e10f2d6c-64af-48f3-a1aa-94bb1e209578",
         "role_name": "Backend Developer",
         "seniority": "SENIOR",
         "max_daily_rate": 880.0,
@@ -226,34 +226,34 @@ _Shortened to one category with two roles. The real answer lists all 5 categorie
 
 ## One contract version (with its rates)
 
-`GET /api/contract-versions/650ccd1e-c41c-418a-b78c-1408ae09cdb1` -> HTTP 200
+`GET /api/contract-versions/072fa327-6874-406d-aef7-c5c93887598d` -> HTTP 200
 
 ```json
 {
-  "id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
-  "framework_contract_id": "420b7b7a-681d-447c-abb9-767399312c01",
+  "id": "072fa327-6874-406d-aef7-c5c93887598d",
+  "framework_contract_id": "8b290cdf-7b0c-46b0-abca-b7830537b010",
   "version_number": 1,
-  "version_date": "2026-12-18",
+  "version_date": "2026-12-19",
   "status": "ACTIVE",
   "travel_surcharge_cap": 60.0,
   "editable": false,
   "rates": [
     {
-      "role_id": "e0ab922f-8a09-4a92-9276-275ae99f5729",
+      "role_id": "9b561e6c-fc0b-4559-a002-533c4f7111e4",
       "role_name": "Agile Coach",
       "seniority": "EXPERT",
       "max_daily_rate": 1150.0,
       "currency": "EUR"
     },
     {
-      "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+      "role_id": "e10f2d6c-64af-48f3-a1aa-94bb1e209578",
       "role_name": "Backend Developer",
       "seniority": "JUNIOR",
       "max_daily_rate": 620.0,
       "currency": "EUR"
     },
     {
-      "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+      "role_id": "e10f2d6c-64af-48f3-a1aa-94bb1e209578",
       "role_name": "Backend Developer",
       "seniority": "SENIOR",
       "max_daily_rate": 880.0,
@@ -265,26 +265,26 @@ _Shortened to one category with two roles. The real answer lists all 5 categorie
 
 ## Contract rates of one version
 
-`GET /api/contract-versions/650ccd1e-c41c-418a-b78c-1408ae09cdb1/rates` -> HTTP 200
+`GET /api/contract-versions/072fa327-6874-406d-aef7-c5c93887598d/rates` -> HTTP 200
 
 ```json
 [
   {
-    "role_id": "e0ab922f-8a09-4a92-9276-275ae99f5729",
+    "role_id": "9b561e6c-fc0b-4559-a002-533c4f7111e4",
     "role_name": "Agile Coach",
     "seniority": "EXPERT",
     "max_daily_rate": 1150.0,
     "currency": "EUR"
   },
   {
-    "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+    "role_id": "e10f2d6c-64af-48f3-a1aa-94bb1e209578",
     "role_name": "Backend Developer",
     "seniority": "JUNIOR",
     "max_daily_rate": 620.0,
     "currency": "EUR"
   },
   {
-    "role_id": "f4e5f753-f51f-4e4e-a976-453d6f307476",
+    "role_id": "e10f2d6c-64af-48f3-a1aa-94bb1e209578",
     "role_name": "Backend Developer",
     "seniority": "SENIOR",
     "max_daily_rate": 880.0,
@@ -301,28 +301,28 @@ _Shortened to one category with two roles. The real answer lists all 5 categorie
 [
   {
     "id": 55,
-    "created_at": "2026-12-18T21:30:30.859267",
+    "created_at": "2026-12-19T13:44:30.754097",
     "actor": "abbasi",
     "entity": "contract_version",
-    "entity_id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
+    "entity_id": "072fa327-6874-406d-aef7-c5c93887598d",
     "action": "ACTIVATE",
     "detail": "version 1 of fc-2027"
   },
   {
     "id": 54,
-    "created_at": "2026-12-18T21:30:30.849561",
+    "created_at": "2026-12-19T13:44:30.741577",
     "actor": "abbasi",
     "entity": "contract_version",
-    "entity_id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
+    "entity_id": "072fa327-6874-406d-aef7-c5c93887598d",
     "action": "UPDATE",
     "detail": "version 1: 3 rate(s) saved, travel cap 60.0"
   },
   {
     "id": 53,
-    "created_at": "2026-12-18T21:30:30.836774",
+    "created_at": "2026-12-19T13:44:30.723011",
     "actor": "abbasi",
     "entity": "contract_version",
-    "entity_id": "650ccd1e-c41c-418a-b78c-1408ae09cdb1",
+    "entity_id": "072fa327-6874-406d-aef7-c5c93887598d",
     "action": "CREATE",
     "detail": "fc-2027, version 1, status DRAFT"
   }
@@ -339,28 +339,28 @@ _Store the highest `id` you processed and send it as `after_id` next time._
 [
   {
     "id": 1,
-    "created_at": "2026-12-18T21:30:30.615430",
+    "created_at": "2026-12-19T13:44:30.484082",
     "actor": "abbasi",
     "entity": "role",
-    "entity_id": "5d0e81e5-1c23-4e8e-804e-d379179a4dbe",
+    "entity_id": "de7d7ed7-a8ec-44a7-87bb-2499f0451bef",
     "action": "UPDATE_SKILLS",
     "detail": "skills of 'Frontend Developer': none -> React, TypeScript, HTML and CSS, Accessibility, Frontend testing"
   },
   {
     "id": 2,
-    "created_at": "2026-12-18T21:30:30.615434",
+    "created_at": "2026-12-19T13:44:30.484089",
     "actor": "abbasi",
     "entity": "role",
-    "entity_id": "5d0e81e5-1c23-4e8e-804e-d379179a4dbe",
+    "entity_id": "de7d7ed7-a8ec-44a7-87bb-2499f0451bef",
     "action": "CREATE",
     "detail": "name=Frontend Developer, category=Development"
   },
   {
     "id": 3,
-    "created_at": "2026-12-18T21:30:30.618245",
+    "created_at": "2026-12-19T13:44:30.487268",
     "actor": "abbasi",
     "entity": "role",
-    "entity_id": "7be4fbc4-ceb4-4f53-82c8-530ab78244b1",
+    "entity_id": "baea6d09-2e1e-4e68-b86c-5976dac78fc7",
     "action": "UPDATE_SKILLS",
     "detail": "skills of 'Mobile Developer': none -> Android (Kotlin), iOS (Swift), Flutter, Mobile UI design, App store release"
   }

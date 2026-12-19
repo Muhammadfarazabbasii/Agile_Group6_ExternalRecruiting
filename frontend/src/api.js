@@ -54,6 +54,7 @@ async function request(path, options = {}) {
     try {
       const data = await res.json();
       if (typeof data.detail === "string") message = data.detail;
+      else if (data.detail && typeof data.detail.message === "string") message = data.detail.message; // offers: {code, message}
       else if (Array.isArray(data.detail)) message = data.detail.map((d) => d.msg).join(", ");
     } catch {
       // response had no JSON body, keep the default message
@@ -93,6 +94,9 @@ export const api = {
   rejectRequest: (id, reason) => post(`/api/requests/${id}/reject`, { reason }),
   requestSuppliers: (id) => request(`/api/requests/${id}/suppliers`),
   sendRequest: (id, supplierIds) => post(`/api/requests/${id}/send`, { supplierIds }),
+  // US-08 offers and the price check
+  offers: (requestId) => request(`/api/offers?requestId=${encodeURIComponent(requestId)}`),
+  recordOffer: (body) => post("/api/offers", body),
   rateOverview: (roleId, seniority) =>
     request(`/api/rate-overview?role_id=${encodeURIComponent(roleId)}&seniority=${encodeURIComponent(seniority)}`),
 

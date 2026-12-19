@@ -1,13 +1,26 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-  version: 0.9.0-draft
+  version: 0.10.0-draft
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
-    Status (0.9.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
+    Status (0.10.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
     `GET /api/events`, and the events RequestStatusChanged, RequestSent, RequestSentKpi) are IMPLEMENTED in our backend. `cancel` and the
     duplicate/changed-payload rule (409) and `resubmit` are still proposals.
     Please comment on field names, status values and event names. Changing a field name in the implemented part is cheap now.
+
+    Changes since 0.9.0-draft (US-08, price check of offers, IMPLEMENTED in our backend):
+    - `POST /api/offers`: Group 7 sends every submitted offer to us. We check it against the maximum daily rate AND the travel surcharge cap of the contract
+      version that was pinned when we sent the request (not a newer version). Result: `compliance` COMPLIANT or NON_COMPLIANT, `reason` in words, `reasonCodes`.
+      An offer over a limit is NON_COMPLIANT and `awardable` is false (it cannot be awarded). Equal to the limit is allowed. A limit that cannot be found (no rate,
+      no cap although there is a surcharge) or another currency also gives NON_COMPLIANT, because it cannot be checked (no currency conversion).
+    - Offers after the response deadline of the request (end of that day, Frankfurt time) are rejected with 422 `AFTER_RESPONSE_DEADLINE` and not stored.
+    - The same offer `id` again returns the stored offer (200) and changes nothing, so a retry is safe. Errors answer `{"detail": {"code": ..., "message": ...}}`
+      (REQUEST_NOT_FOUND 404, REQUEST_NOT_SENT 409, SUPPLIER_NOT_ADDRESSED 422, AFTER_RESPONSE_DEADLINE 422, OFFER_NOT_SUBMITTED 422, DUPLICATE_OFFER_ID 409).
+    - Group 7 uses its own API key with role OFFER_INTAKE: it may only send offers and reads nothing else. `GET /api/offers` is for our staff and read-only keys.
+    - New event `OfferChecked` for Group 5 (compliant versus non-compliant KPI): offer, request, supplier, role, level, department, compliance, reason codes, rates and caps.
+      It has no names. Delivery as the other events: `GET /api/events` or a webhook.
+    - Awarding an offer is a later story. The rule "a NON_COMPLIANT offer cannot be awarded" is stored (`awardable`) and will be enforced there.
 
     Changes since 0.8.0-draft (questions of Group 5):
     - Read-only API key for another group (role READER): reads the catalogue, suppliers, contracts, versions, rates, requests, events AND the audit trail
@@ -284,6 +297,73 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/offers:
+    post:
+      tags: [Offers]
+      operationId: receiveOffer
+      summary: Group 7 sends an offer, we check it against the price limits (US-08, implemented)
+      description: |
+        The offer is checked against the pinned contract version of the request (maximum daily rate for role and level, travel surcharge cap).
+        `dailyRate` and `travelSurcharge` can be `{amount, currency}` as in your contract or a number with a `currency` field.
+        Needs the key of Group 7 (role OFFER_INTAKE). Fields we do not know are ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferIn'
+            example:
+              id: off-311
+              requestId: 5b0d8c0e-2c11-4d3e-9d55-3f6c1f0a7a10
+              supplierId: sup-01
+              expertId: exp-017
+              dailyRate: { amount: 850, currency: EUR }
+              travelSurcharge: { amount: 50, currency: EUR }
+              status: submitted
+              submittedAt: '2027-01-05T10:15:00Z'
+      responses:
+        '201':
+          description: Offer stored with the result of the check
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '200':
+          description: This offer ID was received before. The stored offer is returned, nothing changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '404':
+          description: REQUEST_NOT_FOUND
+        '409':
+          description: REQUEST_NOT_SENT (the request is not SENT) or DUPLICATE_OFFER_ID (the ID belongs to another request or supplier)
+        '422':
+          description: SUPPLIER_NOT_ADDRESSED, AFTER_RESPONSE_DEADLINE, OFFER_NOT_SUBMITTED (draft) or a field error. `detail` is `{code, message}`.
+    get:
+      tags: [Offers]
+      operationId: listOffers
+      summary: Offers with the result of the check (our staff and read-only keys, not guests)
+      parameters:
+        - name: requestId
+          in: query
+          schema:
+            type: string
+        - name: compliance
+          in: query
+          schema:
+            type: string
+            enum: [COMPLIANT, NON_COMPLIANT]
+      responses:
+        '200':
+          description: Offers, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Offer'
+
   /api/requests/{requestId}/approve:
     post:
       tags: [Requests]
@@ -459,6 +539,19 @@ webhooks:
       responses:
         '202':
           description: Accepted
+  OfferChecked:
+    post:
+      summary: Group 6 to Group 5 - an offer was checked against the price limits (US-08, implemented)
+      description: Sent for every stored offer. No names. Use it for the KPI compliant versus non-compliant offers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferCheckedEvent'
+      responses:
+        '202':
+          description: Accepted
   ExternalExpertSelected:
     post:
       summary: Group 6 to Groups 2, 3 and 4 - an expert is selected for a request (draft, details in US-11, not implemented)
@@ -485,6 +578,7 @@ components:
         One key per calling group (Group 1, Group 3 ...), handed over in a private message. With it a group creates requests and reads requests,
         the role catalogue and the events. It cannot change our catalogue, suppliers, contracts or rates. HTTP header names are not case sensitive,
         so `X-Api-Key` works too. Wrong or missing key: 401. A key of role READER (for example Group 5) may only read, but also reads the audit trail.
+        The key of Group 7 (role OFFER_INTAKE) may only send offers (`POST /api/offers`).
   parameters:
     RequestId:
       name: requestId
@@ -632,6 +726,136 @@ components:
               type: string
               format: date-time
 
+    OfferIn:
+      type: object
+      required: [id, requestId, supplierId, expertId, dailyRate]
+      properties:
+        id:
+          type: string
+          description: Offer ID of Group 7 (off-311). The same ID again changes nothing.
+        requestId:
+          type: string
+          description: Our requestId, the `id` of the sourcing request we sent.
+        supplierId:
+          type: string
+        expertId:
+          type: string
+        dailyRate:
+          description: Number (with `currency`) or `{amount, currency}`.
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        travelSurcharge:
+          description: Optional. Number or `{amount, currency}`.
+        status:
+          type: string
+          description: If sent it must be `submitted`.
+        submittedAt:
+          type: string
+          format: date-time
+
+    Offer:
+      type: object
+      required: [offerId, externalOfferId, requestId, supplierId, expertId, dailyRate, currency, compliance, reason, reasonCodes, awardable]
+      properties:
+        offerId:
+          type: string
+          format: uuid
+        externalOfferId:
+          type: string
+          description: The offer ID of Group 7.
+        requestId:
+          type: string
+        supplierId:
+          type: string
+        supplierName:
+          type: string
+        expertId:
+          type: string
+        dailyRate:
+          type: number
+        currency:
+          type: string
+        travelSurcharge:
+          type: [number, 'null']
+        submittedAt:
+          type: [string, 'null']
+          format: date-time
+        receivedAt:
+          type: string
+          format: date-time
+        receivedBy:
+          type: string
+        compliance:
+          type: string
+          enum: [COMPLIANT, NON_COMPLIANT]
+        reason:
+          type: string
+          description: Empty if compliant. Otherwise the reasons in words, separated by `; `.
+        reasonCodes:
+          type: array
+          items:
+            type: string
+            enum: [RATE_ABOVE_MAXIMUM, RATE_MISSING, CURRENCY_MISMATCH, TRAVEL_ABOVE_CAP, CAP_MISSING]
+        awardable:
+          type: boolean
+          description: False for a NON_COMPLIANT offer. It cannot be awarded.
+        contractVersionNumber:
+          type: integer
+          description: The contract version that was pinned when the request was sent.
+        maxDailyRate:
+          type: [number, 'null']
+        travelSurchargeCap:
+          type: [number, 'null']
+
+    OfferCheckedEvent:
+      allOf:
+        - $ref: '#/components/schemas/EventEnvelope'
+        - type: object
+          required: [offerId, supplierId, roleId, seniorityLevel, compliance, reasonCodes, dailyRate, currency]
+          properties:
+            eventType:
+              const: OfferChecked
+            requestId:
+              type: string
+            offerId:
+              type: string
+            externalOfferId:
+              type: string
+            supplierId:
+              type: string
+            expertId:
+              type: string
+            roleId:
+              type: string
+            seniorityLevel:
+              $ref: '#/components/schemas/SeniorityLevel'
+            departmentId:
+              type: [string, 'null']
+            compliance:
+              type: string
+              enum: [COMPLIANT, NON_COMPLIANT]
+            reasonCodes:
+              type: array
+              items:
+                type: string
+            dailyRate:
+              type: number
+            currency:
+              type: string
+            maxDailyRate:
+              type: [number, 'null']
+            travelSurcharge:
+              type: [number, 'null']
+            travelSurchargeCap:
+              type: [number, 'null']
+            contractVersionNumber:
+              type: integer
+            submittedAt:
+              type: [string, 'null']
+              format: date-time
+
     EventEnvelope:
       type: object
       required: [eventId, eventType, occurredAt, version]
@@ -725,6 +949,15 @@ components:
           description: Message text, or a list of field errors for status 422.
 
 x-open-questions:
+  - group: 7
+    question: >
+      US-08 (offers). Do you push every submitted offer to `POST /api/offers` (our proposal, with your key), or do we poll your `GET /offers`? We expect the `requestId` you
+      received as `id` of the sourcing request, `supplierId`, `expertId`, `dailyRate`, `travelSurcharge` and `submittedAt`. Your own check (RATE_ABOVE_MAXIMUM) may use your rates
+      while we check against OUR pinned contract version: offers that differ are flagged by us. Please tell us the offer status that means "submitted" in your events.
+  - group: 5
+    question: >
+      OfferChecked (implemented) carries compliance, reasonCodes, dailyRate, maxDailyRate, travelSurcharge, travelSurchargeCap, contractVersionNumber, role, level and department.
+      Is that enough for the KPI compliant versus non-compliant? Do you prefer a webhook (which URL) or GET /api/events?
   - group: 2
     question: >
       ExternalExpertSelected (draft, not implemented, needs US-11): which fields do you need to start onboarding of an external expert? We propose expertId (Group 7),
