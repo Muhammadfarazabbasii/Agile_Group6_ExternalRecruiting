@@ -5537,7 +5537,7 @@
           "Offers and price check (US-08)"
         ],
         "summary": "List Offers",
-        "description": "Offers, newest first. Optional filters: requestId, compliance.",
+        "description": "Offers with filters and sorting. Without sortBy: newest first. Offers without a value for the sort field come last.",
         "operationId": "list_offers_api_offers_get",
         "parameters": [
           {
@@ -5572,6 +5572,122 @@
               ],
               "title": "Compliance"
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(SUBMITTED|SELECTED)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "maxRate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only offers with a daily rate up to this value",
+              "title": "Maxrate"
+            },
+            "description": "Only offers with a daily rate up to this value"
+          },
+          {
+            "name": "availability",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "available",
+                    "proposed",
+                    "assigned"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Availability of the expert",
+              "title": "Availability"
+            },
+            "description": "Availability of the expert"
+          },
+          {
+            "name": "availableBy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only experts available on or before this date (no date = not shown)",
+              "title": "Availableby"
+            },
+            "description": "Only experts available on or before this date (no date = not shown)"
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "dailyRate",
+                "availableFrom",
+                "distanceToMaxRate",
+                "receivedAt"
+              ],
+              "type": "string",
+              "default": "receivedAt",
+              "title": "Sortby"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: newest first for receivedAt, otherwise asc",
+              "title": "Order"
+            },
+            "description": "Default: newest first for receivedAt, otherwise asc"
           },
           {
             "name": "x-user-role",
@@ -5650,6 +5766,107 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/offers/{offer_id}/select": {
+      "post": {
+        "tags": [
+          "Offers and price check (US-08)"
+        ],
+        "summary": "Select Offer",
+        "description": "US-09: the Hiring Manager selects an offer. Only a COMPLIANT offer can be selected and a reason is mandatory.\nThe offer then has the status SELECTED. One offer per request. Selecting the same offer again changes nothing.",
+        "operationId": "select_offer_api_offers__offer_id__select_post",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Offer Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "OFFER_NOT_COMPLIANT or ALREADY_SELECTED"
+          },
+          "422": {
+            "description": "REASON_REQUIRED"
           }
         }
       }
@@ -6152,6 +6369,192 @@
         "title": "DispatchOut",
         "description": "US-07: a supplier that received the request, with the contract version valid when it was sent."
       },
+      "ExpertIn": {
+        "properties": {
+          "pseudonymId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pseudonymid",
+            "description": "Stable ID without a name, for example ext-7f3a9c"
+          },
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayname",
+            "description": "Name for display. Only if Group 7 may share it"
+          },
+          "roleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roleid"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "JUNIOR",
+                  "SENIOR",
+                  "EXPERT"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Skills"
+          },
+          "availability": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "proposed",
+                  "assigned"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability"
+          },
+          "availableFrom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availablefrom"
+          }
+        },
+        "type": "object",
+        "title": "ExpertIn",
+        "description": "US-09: the expert profile inside the offer (sent by Group 7). Everything is optional, unknown fields are ignored."
+      },
+      "ExpertOut": {
+        "properties": {
+          "pseudonymId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pseudonymid"
+          },
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayname"
+          },
+          "roleId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roleid"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "availability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability"
+          },
+          "availableFrom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availablefrom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pseudonymId",
+          "displayName",
+          "roleId",
+          "seniority",
+          "skills",
+          "availability",
+          "availableFrom"
+        ],
+        "title": "ExpertOut"
+      },
       "Group7ContractOut": {
         "properties": {
           "reference": {
@@ -6564,6 +6967,17 @@
             ],
             "title": "Status",
             "description": "If sent, it must be `submitted`. A draft is not an offer yet."
+          },
+          "expert": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpertIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "US-09: the expert profile, shown in the comparison"
           }
         },
         "type": "object",
@@ -6687,6 +7101,75 @@
               }
             ],
             "title": "Travelsurchargecap"
+          },
+          "roleName": {
+            "type": "string",
+            "title": "Rolename"
+          },
+          "seniorityLevel": {
+            "type": "string",
+            "title": "Senioritylevel"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "selectable": {
+            "type": "boolean",
+            "title": "Selectable"
+          },
+          "expert": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpertOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "distanceToMaxRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancetomaxrate"
+          },
+          "distanceToMaxRatePercent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancetomaxratepercent"
+          },
+          "distanceToTravelCap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancetotravelcap"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6709,7 +7192,16 @@
           "awardable",
           "contractVersionNumber",
           "maxDailyRate",
-          "travelSurchargeCap"
+          "travelSurchargeCap",
+          "roleName",
+          "seniorityLevel",
+          "status",
+          "selectable",
+          "expert",
+          "distanceToMaxRate",
+          "distanceToMaxRatePercent",
+          "distanceToTravelCap",
+          "selection"
         ],
         "title": "OfferOut"
       },
@@ -7495,6 +7987,49 @@
           "active"
         ],
         "title": "RoleOut"
+      },
+      "SelectIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Mandatory, at least 10 characters"
+          }
+        },
+        "type": "object",
+        "title": "SelectIn"
+      },
+      "SelectionOut": {
+        "properties": {
+          "selectedBy": {
+            "type": "string",
+            "title": "Selectedby"
+          },
+          "selectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Selectedat"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "selectedBy",
+          "selectedAt",
+          "reason"
+        ],
+        "title": "SelectionOut"
       },
       "SendIn": {
         "properties": {

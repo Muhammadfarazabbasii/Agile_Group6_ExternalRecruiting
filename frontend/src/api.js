@@ -95,7 +95,12 @@ export const api = {
   requestSuppliers: (id) => request(`/api/requests/${id}/suppliers`),
   sendRequest: (id, supplierIds) => post(`/api/requests/${id}/send`, { supplierIds }),
   // US-08 offers and the price check
-  offers: (requestId) => request(`/api/offers?requestId=${encodeURIComponent(requestId)}`),
+  offers: (requestId, params = {}) => {
+    const q = new URLSearchParams({ requestId, ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined)) });
+    return request(`/api/offers?${q.toString()}`);
+  },
+  // US-09 select an offer (the reason is mandatory)
+  selectOffer: (offerId, reason) => post(`/api/offers/${offerId}/select`, { reason }),
   recordOffer: (body) => post("/api/offers", body),
   rateOverview: (roleId, seniority) =>
     request(`/api/rate-overview?role_id=${encodeURIComponent(roleId)}&seniority=${encodeURIComponent(seniority)}`),

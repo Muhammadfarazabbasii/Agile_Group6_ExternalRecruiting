@@ -1,13 +1,24 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-  version: 0.10.0-draft
+  version: 0.11.0-draft
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
     Status (0.10.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
     `GET /api/events`, and the events RequestStatusChanged, RequestSent, RequestSentKpi) are IMPLEMENTED in our backend. `cancel` and the
     duplicate/changed-payload rule (409) and `resubmit` are still proposals.
     Please comment on field names, status values and event names. Changing a field name in the implemented part is cheap now.
+
+    Changes since 0.10.0-draft (US-09, compare offers and select an expert, IMPLEMENTED in our backend):
+    - `POST /api/offers` accepts an optional `expert` object (the expert profile: `pseudonymId`, `displayName`, `roleId`, `seniority`, `skills`,
+      `availability` available|proposed|assigned, `availableFrom`). Group 7 sends it inside the offer. Everything in it is optional. `displayName` only if you may share the name.
+    - `GET /api/offers` has new filters (`status`, `maxRate`, `availability`, `availableBy`) and sorting (`sortBy` dailyRate|availableFrom|distanceToMaxRate|receivedAt, `order`).
+      The answer has `status` (SUBMITTED or SELECTED), `selectable`, `roleName`, `seniorityLevel`, `expert`, `distanceToMaxRate`, `distanceToMaxRatePercent`, `distanceToTravelCap`, `selection`.
+    - New `POST /api/offers/{offerId}/select` with `{reason}` (mandatory, at least 10 characters). Only the Hiring Manager (a person who logged in, never an API key).
+      Only COMPLIANT offers (`409 OFFER_NOT_COMPLIANT`), one selected offer per request (`409 ALREADY_SELECTED`), reason missing: `422 REASON_REQUIRED`.
+    - The event `ExternalExpertSelected` is now PUBLISHED when an offer is selected (fields as drafted, plus `offerId`, `externalOfferId`, `expertPseudonymId`, `selectedAt`; no rates, no names).
+      Receivers: Groups 2, 3, 4, 5 (`GET /api/events?event_type=ExternalExpertSelected` or webhook `GROUP2/3/4/5_EVENT_URL`). Group 2 still needs a name or an onboarding key from Group 7 (open).
+    - Not yet: telling Group 7 the decision (`POST /offers/{offerId}/decision`) and the agreed-rate event for Group 5. That is the next story.
 
     Changes since 0.9.0-draft (US-08, price check of offers, IMPLEMENTED in our backend):
     - `POST /api/offers`: Group 7 sends every submitted offer to us. We check it against the maximum daily rate AND the travel surcharge cap of the contract
@@ -364,6 +375,31 @@ paths:
                 items:
                   $ref: '#/components/schemas/Offer'
 
+  /api/offers/{offerId}/select:
+    post:
+      tags: [Offers]
+      operationId: selectOffer
+      summary: The Hiring Manager selects an offer (US-09, implemented)
+      description: |
+        Only a COMPLIANT offer can be selected, a reason is mandatory (at least 10 characters), one offer per request.
+        The offer gets the status SELECTED and the event `ExternalExpertSelected` is published. Only for a person (Hiring Manager), not for API keys.
+      parameters:
+        - { name: offerId, in: path, required: true, schema: { type: string }, description: Our `offerId` from the offer answer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10, maxLength: 2000 }
+      responses:
+        '200': { description: Selected (or the same offer selected again, nothing changed) }
+        '403': { description: Not a Hiring Manager, or an API key }
+        '404': { description: OFFER_NOT_FOUND }
+        '409': { description: OFFER_NOT_COMPLIANT or ALREADY_SELECTED }
+        '422': { description: REASON_REQUIRED }
   /api/requests/{requestId}/approve:
     post:
       tags: [Requests]
@@ -754,6 +790,17 @@ components:
         submittedAt:
           type: string
           format: date-time
+        expert:
+          type: object
+          description: US-09 expert profile, shown in the comparison. All fields optional.
+          properties:
+            pseudonymId: { type: string, example: ext-7f3a9c }
+            displayName: { type: string, description: Only if Group 7 may share the name }
+            roleId: { type: string }
+            seniority: { type: string, enum: [JUNIOR, SENIOR, EXPERT] }
+            skills: { type: array, items: { type: string } }
+            availability: { type: string, enum: [available, proposed, assigned] }
+            availableFrom: { type: string, format: date }
 
     Offer:
       type: object
