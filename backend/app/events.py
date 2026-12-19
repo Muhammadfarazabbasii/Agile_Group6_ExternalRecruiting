@@ -4,6 +4,8 @@ environment, the event is also posted there (best effort: a failing receiver nev
   RequestStatusChanged -> Group 1 / Group 3 (the one that sent the request): GROUP1_EVENT_URL / GROUP3_EVENT_URL
   RequestSent          -> Group 7: GROUP7_EVENT_URL (the API call POST /sourcing-requests carries the same data)
   RequestSentKpi       -> Group 5: GROUP5_EVENT_URL
+  OfferChecked         -> Group 5 (US-08)
+  ExternalExpertSelected -> Groups 2, 3, 4, 5 (US-09, draft): GROUP2/3/4/5_EVENT_URL
 Without an address the event is only stored and can be read with GET /api/events.
 """
 import os
@@ -17,6 +19,8 @@ from sqlalchemy.orm import Session
 from .models import EventOutbox
 
 RECEIVER_URLS = {
+    "group2": "GROUP2_EVENT_URL",
+    "group4": "GROUP4_EVENT_URL",
     "group1": "GROUP1_EVENT_URL",
     "group3": "GROUP3_EVENT_URL",
     "group5": "GROUP5_EVENT_URL",

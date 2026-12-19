@@ -285,6 +285,37 @@ class SupplierOffer(Base):
     travel_cap: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False), nullable=True)
 
 
+class OfferExpert(Base):
+    """US-09: the expert profile that Group 7 sends inside the offer (field `expert`). One row per offer. A new table, so the
+    cloud database needs no change of existing tables. `display_name` is optional: Group 7 has not yet confirmed that the name
+    may be shared, `pseudonym_id` is the stable ID without a name."""
+
+    __tablename__ = "offer_expert"
+
+    offer_id: Mapped[str] = mapped_column(ForeignKey("supplier_offer.id"), primary_key=True)
+    pseudonym_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    display_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    role_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    seniority_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    skills: Mapped[list] = mapped_column(JSON, default=list)
+    availability: Mapped[str | None] = mapped_column(String(20), nullable=True)  # available, proposed, assigned
+    available_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class OfferSelection(Base):
+    """US-09: the Hiring Manager selected this offer (status SELECTED) and gave a reason. `request_id` is unique: one
+    selected offer per request (one request is one position)."""
+
+    __tablename__ = "offer_selection"
+    __table_args__ = (UniqueConstraint("request_id"),)
+
+    offer_id: Mapped[str] = mapped_column(ForeignKey("supplier_offer.id"), primary_key=True)
+    request_id: Mapped[str] = mapped_column(ForeignKey("external_request.id"))
+    selected_by: Mapped[str] = mapped_column(String(100))
+    selected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    reason: Mapped[str] = mapped_column(Text)
+
+
 class EventOutbox(Base):
     """US-07: events we publish (RequestStatusChanged, RequestSent, RequestSentKpi). Every event is stored here first, so
     nothing is lost; other groups can read them with GET /api/events. If a webhook address is set for the receiver, we also

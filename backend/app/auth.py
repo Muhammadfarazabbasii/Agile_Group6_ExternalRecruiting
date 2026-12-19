@@ -38,6 +38,7 @@ _fallback_secret = secrets.token_hex(32)  # only used if SECRET_KEY is missing: 
 class User:
     name: str
     role: str
+    api_key: bool = False  # True when the caller is another group with an X-API-Key (not a person who logged in)
 
 
 def auth_mode() -> str:
@@ -123,7 +124,7 @@ def api_key_owner(candidate: str) -> User | None:
             continue  # an unknown role never gives access
         # compare every key, so the time does not show which one matched
         if key and hmac.compare_digest(candidate.encode(), key.encode()) and found is None:
-            found = User(name=name, role=role)
+            found = User(name=name, role=role, api_key=True)
     return found
 
 
@@ -182,4 +183,12 @@ def require_hiring_manager(user: User = Depends(current_user)) -> User:
     authentication between our services is agreed (in login mode: with the X-API-Key header)."""
     if user.role != HIRING_MANAGER:
         raise HTTPException(status_code=403, detail="Only a Hiring Manager can create requests")
+    return user
+
+
+def require_selector(user: User = Depends(current_user)) -> User:
+    """US-09: the Hiring Manager selects the expert. Only a person who logged in: an API key of another group (Groups 1 and 3
+    have the role HIRING_MANAGER for creating requests) can never select."""
+    if user.role != HIRING_MANAGER or user.api_key:
+        raise HTTPException(status_code=403, detail="Only a Hiring Manager can select an offer")
     return user

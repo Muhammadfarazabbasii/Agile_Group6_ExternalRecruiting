@@ -285,6 +285,7 @@ export default function Requests({ userKey, focusRequestId }) {
         <RequestDetail
           request={requests.find((r) => r.requestId === openId)}
           canApprove={canApprove}
+          canSelect={canCreate}
           onChanged={load}
           onClose={() => setOpenId(null)}
         />

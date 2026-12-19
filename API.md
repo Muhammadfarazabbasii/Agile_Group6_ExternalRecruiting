@@ -404,7 +404,7 @@ Open with Group 7: `/sourcing-requests` and the `RequestSent` event. Group 7 is 
 - **Endpoints for the connector:** `GET /api/catalogue` (also `GET /api/seniority-levels`), `GET /api/suppliers`, `GET /api/framework-contracts`, `GET /api/framework-contracts/{id}/versions`, `GET /api/contract-versions/{id}`, `GET /api/contract-versions/{id}/rates`. Real example answers (fictional data): `docs/group5/SAMPLE_RESPONSES.md` and `docs/group5/sample-responses.json`. They are generated from the code with `python make_sample_responses.py` in the `backend` folder.
 - **Audit trail:** `GET /api/audit-log?after_id=<last id>&limit=500` (oldest first, store the highest `id`), optional `entity=contract_version&entity=supplier`. Entries: `id`, `created_at`, `actor`, `entity`, `entity_id`, `action`, `detail`.
 - **Field names:** the Sprint 1 and 2 endpoints above use `snake_case`, the request endpoints and the events use `camelCase`.
-- **ExternalExpertSelected (draft, NOT implemented):** the one shared event for an expert that was selected (it replaces the name `ExternalExpertPlanned`). Needs the expert selection (US-11). Fields and receivers (Groups 2, 3, 4) are drafted in the interface draft and still to be agreed. Until it exists nothing is sent.
+- **ExternalExpertSelected (draft, sent since US-09):** the one shared event for an expert that was selected (it replaces the name `ExternalExpertPlanned`). It is published when the Hiring Manager selects an offer (see US-09 below). Fields as drafted in the interface draft; receivers Groups 2, 3, 4, 5, still to be agreed.
 
 ## US-08 Offers and price check - version 0.10.0-draft (implemented)
 
@@ -431,3 +431,20 @@ Offers of the suppliers come from Group 7 and are checked automatically.
 **Event for Group 5:** `OfferChecked` with offer, request, supplier, role, level, department, compliance, reason codes, rates and caps (no names). Read it with `GET /api/events?event_type=OfferChecked` or as a webhook (`GROUP5_EVENT_URL`).
 
 **Keys:** Azure setting `API_KEYS` gets one more entry for Group 7: `group7:<long key>:OFFER_INTAKE`. This key can only send offers. It cannot read suppliers, rates, offers or the audit trail.
+
+## US-09 Compare offers and select an expert - version 0.11.0-draft (implemented)
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/api/offers?requestId=...` + filters + sorting | staff and read-only keys, not guests | Offers side by side data |
+| POST | `/api/offers/{offerId}/select` body `{"reason": "..."}` | Hiring Manager (a person who logged in; never an API key) | Select a COMPLIANT offer |
+
+**Filters:** `compliance`, `status` (SUBMITTED or SELECTED), `maxRate` (daily rate up to), `availability` (available, proposed, assigned), `availableBy` (date: expert is available on or before it). **Sorting:** `sortBy` = `dailyRate`, `availableFrom`, `distanceToMaxRate`, `receivedAt` (default, newest first), `order` = `asc` or `desc`. Offers without a value for the sort field come last.
+
+**Added to the offer answer:** `status` (SUBMITTED or SELECTED), `selectable`, `roleName`, `seniorityLevel`, `expert` (`pseudonymId`, `displayName`, `roleId`, `seniority`, `skills`, `availability`, `availableFrom`), `distanceToMaxRate` (maximum minus offered rate), `distanceToMaxRatePercent`, `distanceToTravelCap` (cap minus surcharge), `selection` (`selectedBy`, `selectedAt`, `reason`). The read-only key does not get `displayName`.
+
+**Expert profile from Group 7:** the optional object `expert` inside `POST /api/offers`. All fields are optional. Without it the comparison shows "not sent".
+
+**Rules:** only COMPLIANT (`409 OFFER_NOT_COMPLIANT`), reason mandatory with at least 10 characters (`422 REASON_REQUIRED`), one selected offer per request (`409 ALREADY_SELECTED`). Selecting the same offer again returns `200` and changes nothing. Stored in the new tables `offer_selection` and `offer_expert`, written to the audit trail (action `SELECT`).
+
+**Event `ExternalExpertSelected`:** `expertId`, `expertPseudonymId`, `offerId`, `externalOfferId`, `requestId`, `sourceReference`, `roleId`, `seniorityLevel`, `team`, `teamId`, `departmentId`, `supplierId`, `contractId`, `fte`, `onsite`, `startDate`, `endDate`, `selectedAt`. No rates, no names. Read with `GET /api/events?event_type=ExternalExpertSelected&after_id=...` or as a webhook (`GROUP2_EVENT_URL`, `GROUP3_EVENT_URL`, `GROUP4_EVENT_URL`, `GROUP5_EVENT_URL`).
