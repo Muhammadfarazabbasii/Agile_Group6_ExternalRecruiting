@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .auth import current_user, require_staff
 from .database import Base, engine
-from .routers import auth_routes, catalogue, group7, rates, request_flow, requests, suppliers, versions
+from .routers import auth_routes, catalogue, group7, offers, rates, request_flow, requests, suppliers, versions
 from .seed import seed
 from .seed_catalogue import seed_catalogue
 
@@ -55,6 +55,7 @@ app.include_router(versions.router, dependencies=[Depends(require_staff)])
 app.include_router(rates.router, dependencies=[Depends(require_staff)])
 app.include_router(requests.router, dependencies=[Depends(current_user)])
 app.include_router(request_flow.router, dependencies=[Depends(current_user)])
+app.include_router(offers.router, dependencies=[Depends(current_user)])
 
 
 @app.get("/health", tags=["Operations"])

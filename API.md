@@ -405,3 +405,29 @@ Open with Group 7: `/sourcing-requests` and the `RequestSent` event. Group 7 is 
 - **Audit trail:** `GET /api/audit-log?after_id=<last id>&limit=500` (oldest first, store the highest `id`), optional `entity=contract_version&entity=supplier`. Entries: `id`, `created_at`, `actor`, `entity`, `entity_id`, `action`, `detail`.
 - **Field names:** the Sprint 1 and 2 endpoints above use `snake_case`, the request endpoints and the events use `camelCase`.
 - **ExternalExpertSelected (draft, NOT implemented):** the one shared event for an expert that was selected (it replaces the name `ExternalExpertPlanned`). Needs the expert selection (US-11). Fields and receivers (Groups 2, 3, 4) are drafted in the interface draft and still to be agreed. Until it exists nothing is sent.
+
+## US-08 Offers and price check - version 0.10.0-draft (implemented)
+
+Offers of the suppliers come from Group 7 and are checked automatically.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| POST | `/api/offers` | key of Group 7 (role `OFFER_INTAKE`) or Sourcing Manager | Store an offer and check it. `201` new, `200` the same offer ID again (nothing changes) |
+| GET | `/api/offers?requestId=...&compliance=NON_COMPLIANT` | staff and read-only keys, not guests | Offers with the result of the check, newest first |
+
+**Input (camelCase):** `id` (offer ID of Group 7), `requestId` (our request ID), `supplierId`, `expertId`, `dailyRate` and `travelSurcharge` (a number plus `currency`, or `{amount, currency}` as in the Group 7 contract), `status` (only `submitted`), `submittedAt`.
+
+**Rules of the check** (against the contract version that was pinned when the request was sent, not a newer one):
+- daily rate at most the maximum daily rate for role and level. Equal is allowed. Otherwise `RATE_ABOVE_MAXIMUM`.
+- travel surcharge at most the cap of the version. Equal is allowed. Otherwise `TRAVEL_ABOVE_CAP`.
+- no maximum for role and level: `RATE_MISSING`. Surcharge but no cap: `CAP_MISSING`. Another currency than the contract: `CURRENCY_MISMATCH`. These cannot be checked, so they are NON_COMPLIANT as well.
+- `compliance` is `COMPLIANT` or `NON_COMPLIANT`. `reason` says why in words, `reasonCodes` lists the codes. `awardable` is false for NON_COMPLIANT: such an offer cannot be awarded (the award itself is a later story).
+- after the response deadline of the request (end of that day, Frankfurt time): `422` code `AFTER_RESPONSE_DEADLINE`, nothing is stored, the audit trail notes it.
+
+**Errors:** `{"detail": {"code": "...", "message": "..."}}` with `REQUEST_NOT_FOUND` 404, `REQUEST_NOT_SENT` 409, `DUPLICATE_OFFER_ID` 409, `SUPPLIER_NOT_ADDRESSED` 422, `AFTER_RESPONSE_DEADLINE` 422, `OFFER_NOT_SUBMITTED` 422.
+
+**Answer:** `offerId`, `externalOfferId`, `requestId`, `supplierId`, `supplierName`, `expertId`, `dailyRate`, `currency`, `travelSurcharge`, `compliance`, `reason`, `reasonCodes`, `awardable`, `contractVersionNumber`, `maxDailyRate`, `travelSurchargeCap`, `submittedAt`, `receivedAt`, `receivedBy`.
+
+**Event for Group 5:** `OfferChecked` with offer, request, supplier, role, level, department, compliance, reason codes, rates and caps (no names). Read it with `GET /api/events?event_type=OfferChecked` or as a webhook (`GROUP5_EVENT_URL`).
+
+**Keys:** Azure setting `API_KEYS` gets one more entry for Group 7: `group7:<long key>:OFFER_INTAKE`. This key can only send offers. It cannot read suppliers, rates, offers or the audit trail.

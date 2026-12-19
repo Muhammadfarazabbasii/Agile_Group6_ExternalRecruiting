@@ -253,6 +253,38 @@ class RequestDispatch(Base):
     request: Mapped[ExternalRequest] = relationship(back_populates="dispatches")
 
 
+class SupplierOffer(Base):
+    """US-08: an offer of a supplier (from Group 7) for a sent request, with the result of the price check.
+
+    The check uses the contract version that was pinned when the request was sent (RequestDispatch). `compliance` is
+    COMPLIANT or NON_COMPLIANT, `reason` says why in plain words. Only a new table, so the cloud database needs no change
+    of existing tables."""
+
+    __tablename__ = "supplier_offer"
+    __table_args__ = (UniqueConstraint("external_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    external_id: Mapped[str] = mapped_column(String(100))  # the offer ID of Group 7, for example off-311
+    request_id: Mapped[str] = mapped_column(ForeignKey("external_request.id"))
+    supplier_id: Mapped[str] = mapped_column(ForeignKey("supplier.id"))
+    supplier_name: Mapped[str] = mapped_column(String(200))
+    expert_id: Mapped[str] = mapped_column(String(100))
+    daily_rate: Mapped[float] = mapped_column(Numeric(10, 2, asdecimal=False))
+    currency: Mapped[str] = mapped_column(String(3))
+    travel_surcharge: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False), nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    received_by: Mapped[str] = mapped_column(String(100))
+    # result of the check
+    compliance: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(Text, default="")
+    reason_codes: Mapped[str] = mapped_column(String(300), default="")
+    contract_version_id: Mapped[str] = mapped_column(ForeignKey("contract_version.id"))
+    contract_version_number: Mapped[int] = mapped_column(Integer)
+    max_daily_rate: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False), nullable=True)
+    travel_cap: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False), nullable=True)
+
+
 class EventOutbox(Base):
     """US-07: events we publish (RequestStatusChanged, RequestSent, RequestSentKpi). Every event is stored here first, so
     nothing is lost; other groups can read them with GET /api/events. If a webhook address is set for the receiver, we also

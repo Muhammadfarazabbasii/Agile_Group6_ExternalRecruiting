@@ -5435,6 +5435,225 @@
         }
       }
     },
+    "/api/offers": {
+      "post": {
+        "tags": [
+          "Offers and price check (US-08)"
+        ],
+        "summary": "Receive Offer",
+        "operationId": "receive_offer_api_offers_post",
+        "parameters": [
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "This offer ID was received before: the stored offer is returned, nothing changes"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Offers and price check (US-08)"
+        ],
+        "summary": "List Offers",
+        "description": "Offers, newest first. Optional filters: requestId, compliance.",
+        "operationId": "list_offers_api_offers_get",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Requestid"
+            }
+          },
+          {
+            "name": "compliance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(COMPLIANT|NON_COMPLIANT)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Compliance"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OfferOut"
+                  },
+                  "title": "Response List Offers Api Offers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -6268,6 +6487,231 @@
           "name"
         ],
         "title": "NameIn"
+      },
+      "OfferIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Id",
+            "description": "Offer ID of Group 7, for example off-311. Sending it again changes nothing."
+          },
+          "requestId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Requestid",
+            "description": "Our requestId (the `id` we sent in the sourcing request)"
+          },
+          "supplierId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Supplierid"
+          },
+          "expertId": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Expertid"
+          },
+          "dailyRate": {
+            "type": "number",
+            "exclusiveMaximum": 1000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Dailyrate"
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "title": "Currency"
+          },
+          "travelSurcharge": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travelsurcharge"
+          },
+          "submittedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submittedat"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "If sent, it must be `submitted`. A draft is not an offer yet."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "requestId",
+          "supplierId",
+          "expertId",
+          "dailyRate",
+          "currency"
+        ],
+        "title": "OfferIn"
+      },
+      "OfferOut": {
+        "properties": {
+          "offerId": {
+            "type": "string",
+            "title": "Offerid"
+          },
+          "externalOfferId": {
+            "type": "string",
+            "title": "Externalofferid"
+          },
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "supplierId": {
+            "type": "string",
+            "title": "Supplierid"
+          },
+          "supplierName": {
+            "type": "string",
+            "title": "Suppliername"
+          },
+          "expertId": {
+            "type": "string",
+            "title": "Expertid"
+          },
+          "dailyRate": {
+            "type": "number",
+            "title": "Dailyrate"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "travelSurcharge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travelsurcharge"
+          },
+          "submittedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submittedat"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Receivedat"
+          },
+          "receivedBy": {
+            "type": "string",
+            "title": "Receivedby"
+          },
+          "compliance": {
+            "type": "string",
+            "title": "Compliance"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "reasonCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasoncodes"
+          },
+          "awardable": {
+            "type": "boolean",
+            "title": "Awardable"
+          },
+          "contractVersionNumber": {
+            "type": "integer",
+            "title": "Contractversionnumber"
+          },
+          "maxDailyRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxdailyrate"
+          },
+          "travelSurchargeCap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travelsurchargecap"
+          }
+        },
+        "type": "object",
+        "required": [
+          "offerId",
+          "externalOfferId",
+          "requestId",
+          "supplierId",
+          "supplierName",
+          "expertId",
+          "dailyRate",
+          "currency",
+          "travelSurcharge",
+          "submittedAt",
+          "receivedAt",
+          "receivedBy",
+          "compliance",
+          "reason",
+          "reasonCodes",
+          "awardable",
+          "contractVersionNumber",
+          "maxDailyRate",
+          "travelSurchargeCap"
+        ],
+        "title": "OfferOut"
       },
       "RateIn": {
         "properties": {

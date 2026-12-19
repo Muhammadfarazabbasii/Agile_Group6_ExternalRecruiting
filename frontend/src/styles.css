@@ -351,3 +351,12 @@ table.rate-grid tr.rate-group th { background: #e3f1f0; color: #031417; }
 .logo-name { font-size: 20px; font-weight: 800; letter-spacing: 0.22em; background: linear-gradient(90deg, #7fdcd0, #5de0b8); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .logo-sub { font-size: 9.5px; letter-spacing: 0.34em; color: #9fb7b8; margin-top: 3px; }
 .lp-brand { text-decoration: none; display: flex; }
+
+/* US-08 offers and price check (the app uses the dark theme everywhere) */
+.cmp-ok { background: #0f2e22; color: #8fe3b4; border-color: #1f6a47; }
+.cmp-bad { background: #2a1517; color: #ffb0a6; border-color: #7a3b36; }
+.small { font-size: 12px; }
+.form-title { flex: 1 1 100%; font-weight: 600; }
+table.offers td { vertical-align: top; }
+tr.offer-bad td { background: #1f1618; }
+table.offers td.reason { min-width: 240px; }

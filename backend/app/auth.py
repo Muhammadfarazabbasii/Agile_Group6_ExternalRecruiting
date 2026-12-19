@@ -103,13 +103,15 @@ def check_login(username: str, password: str) -> User | None:
 
 
 READER = "READER"  # only for API keys: reads everything (also suppliers, rates, audit trail, events), changes nothing
-API_KEY_ROLES = {HIRING_MANAGER, READER}
+OFFER_INTAKE = "OFFER_INTAKE"  # only for API keys: Group 7 sends offers (US-08), reads nothing else
+API_KEY_ROLES = {HIRING_MANAGER, READER, OFFER_INTAKE}
 
 
 def api_key_owner(candidate: str) -> User | None:
     """The group that owns this API key. `API_KEYS` holds one key per group: `name:key` or `name:key:ROLE`, entries
     separated by `;`, for example `group1:key1;group3:key3;group5:key5:READER`. Without a role the key is a
     HIRING_MANAGER (may create requests and read). READER may only read (no requests, no catalogue changes).
+    OFFER_INTAKE (Group 7) may only send offers (POST /api/offers).
     The audit trail shows the name. The old single `INTAKE_API_KEY` still works as user `intake-api`."""
     found: User | None = None
     entries = [pair.strip().split(":") for pair in os.getenv("API_KEYS", "").split(";") if pair.count(":") >= 1]
@@ -163,8 +165,15 @@ def require_audit_reader(user: User = Depends(current_user)) -> User:
 
 def require_staff(user: User = Depends(current_user)) -> User:
     """Guests (the other groups) must not see suppliers, contracts, maximum daily rates or the events with them."""
-    if user.role == VIEWER:
+    if user.role in (VIEWER, OFFER_INTAKE):
         raise HTTPException(status_code=403, detail="Not available for guests")
+    return user
+
+
+def require_offer_intake(user: User = Depends(current_user)) -> User:
+    """US-08: offers come in from Group 7 (key with role OFFER_INTAKE). The Sourcing Manager may also record one by hand."""
+    if user.role not in (SOURCING_MANAGER, OFFER_INTAKE):
+        raise HTTPException(status_code=403, detail="Only the Sourcing Manager or the offer key of Group 7 can send offers")
     return user
 
 

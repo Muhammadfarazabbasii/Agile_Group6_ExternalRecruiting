@@ -35,13 +35,13 @@ $env:SECRET_KEY="a-long-random-text-of-30-characters-or-more"
 $env:APP_USERS="abbasi:<password1>:SOURCING_MANAGER;hiring:<password2>:HIRING_MANAGER;guest:<password3>:VIEWER"
 $env:SEED_CATALOGUE="true"
 $env:ENABLE_GROUP7_SUPPLIERS="true"
-$env:API_KEYS="group1:<long-key-1>;group3:<long-key-3>;group5:<long-key-5>:READER"
+$env:API_KEYS="group1:<long-key-1>;group3:<long-key-3>;group5:<long-key-5>:READER;group7:<long-key-7>:OFFER_INTAKE"
 python -m uvicorn app.main:app --port 8000
 ```
 4. Open `http://localhost:8000/app/` and log in (the main address `http://localhost:8000` shows the API page for the other groups). Choose the passwords yourself.
 
 ### 1c. Tests
-In `backend`: `python -m pytest` (353 tests). In `frontend`: `npm run build` must finish without an error.
+In `backend`: `python -m pytest` (376 tests). In `frontend`: `npm run build` must finish without an error.
 
 ## 2. Put it on GitHub (branch Muhammad-Faraz-Abbasi, then main)
 1. Copy the files of this project into your repository folder (overwrite). Do not touch the `.git` folder.
@@ -70,7 +70,7 @@ git push origin Muhammad-Faraz-Abbasi
 | `SECRET_KEY` | a long random text (30+ characters) |
 | `SEED_CATALOGUE` | `true` |
 | `ENABLE_GROUP7_SUPPLIERS` | `true` (until Group 7 gives its real URL, then set `GROUP7_BASE_URL` and remove this) |
-| `API_KEYS` | `group1:<long key 1>;group3:<long key 3>;group5:<long key 5>:READER` (one key per group; `:READER` = Group 5 only reads, but also reads the audit trail. Make the keys yourself, 30+ random characters. Give each group only its own key, in a private message) |
+| `API_KEYS` | `group1:<long key 1>;group3:<long key 3>;group5:<long key 5>:READER;group7:<long key 7>:OFFER_INTAKE` (one key per group; `:READER` = Group 5 only reads, but also reads the audit trail. Make the keys yourself, 30+ random characters. Give each group only its own key, in a private message) |
 | `DATABASE_URL` | already set, do not change |
 
 2. GitHub, Actions, "Deploy backend to Azure", Run workflow, branch `main`. Wait for the green check (2 to 5 minutes). It builds the frontend again, so it must run after every merge.

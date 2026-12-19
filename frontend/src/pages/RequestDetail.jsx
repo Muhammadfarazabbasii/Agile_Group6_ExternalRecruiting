@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import OffersPanel from "./OffersPanel.jsx";
 
 // US-07: one request with its status flow. The Sourcing Manager approves or rejects a DRAFT request, then chooses the
 // suppliers of an APPROVED request and sends it. Only suppliers with an ACTIVE contract version that has a rate for the
@@ -182,6 +183,7 @@ export default function RequestDetail({ request: r, canApprove, onChanged, onClo
               </tbody>
             </table>
           </div>}
+          {r.dispatches.length > 0 && <OffersPanel request={r} canRecord={canApprove} />}
         </>
       )}
     </section>
