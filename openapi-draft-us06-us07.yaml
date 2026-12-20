@@ -9,6 +9,8 @@ info:
     duplicate/changed-payload rule (409) and `resubmit` are still proposals.
     Please comment on field names, status values and event names. Changing a field name in the implemented part is cheap now.
 
+    Agreed with Group 7 (20.12.2026): `travelSurcharge` and `travelSurchargeCap` are per working day, same currency as the daily rate. One POST /sourcing-requests per chosen supplier (same id, supplierId in the body), Group 7 delivers only to that supplier and answers 202 again for the same id + supplierId. Our contract version is the binding limit; Group 7 also checks against the lower of its own and our maxDailyRate.
+
     Changes since 0.11.0-draft (US-10, award, reject and order, IMPLEMENTED in our backend):
     - New `POST /api/requests/{requestId}/award` (Contract Manager, a person, never an API key): awards the SELECTED offer, rejects ALL other offers of the request,
       creates the order (status ORDERED). Once per request (`409 ALREADY_AWARDED`), needs a selected offer (`409 NO_SELECTED_OFFER`). Answer `201` with `order` and `decisions`.

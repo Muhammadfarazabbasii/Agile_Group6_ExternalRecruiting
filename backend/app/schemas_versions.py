@@ -15,7 +15,7 @@ Currency = Literal["EUR"]
 TRAVEL_CAP_UNIT = "EUR"
 TRAVEL_CAP_MAX = 100000
 TRAVEL_CAP_TEXT = (
-    "Travel surcharge cap of the version: the maximum travel cost surcharge in EUR (an amount, not a percentage). "
+    "Travel surcharge cap of the version: the maximum travel cost surcharge per working day in EUR (an amount, not a percentage; agreed with Group 7). "
     "One cap per version, valid for all roles and seniority levels. null = no cap."
 )
 

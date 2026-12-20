@@ -8464,7 +8464,7 @@
               }
             ],
             "title": "Travel Surcharge Cap",
-            "description": "Travel surcharge cap of the version: the maximum travel cost surcharge in EUR (an amount, not a percentage). One cap per version, valid for all roles and seniority levels. null = no cap."
+            "description": "Travel surcharge cap of the version: the maximum travel cost surcharge per working day in EUR (an amount, not a percentage; agreed with Group 7). One cap per version, valid for all roles and seniority levels. null = no cap."
           },
           "rates": {
             "items": {
@@ -9425,7 +9425,7 @@
               }
             ],
             "title": "Travel Surcharge Cap",
-            "description": "Travel surcharge cap of the version: the maximum travel cost surcharge in EUR (an amount, not a percentage). One cap per version, valid for all roles and seniority levels. null = no cap."
+            "description": "Travel surcharge cap of the version: the maximum travel cost surcharge per working day in EUR (an amount, not a percentage; agreed with Group 7). One cap per version, valid for all roles and seniority levels. null = no cap."
           }
         },
         "type": "object",
@@ -9547,7 +9547,7 @@
               }
             ],
             "title": "Travel Surcharge Cap",
-            "description": "Travel surcharge cap of the version: the maximum travel cost surcharge in EUR (an amount, not a percentage). One cap per version, valid for all roles and seniority levels. null = no cap."
+            "description": "Travel surcharge cap of the version: the maximum travel cost surcharge per working day in EUR (an amount, not a percentage; agreed with Group 7). One cap per version, valid for all roles and seniority levels. null = no cap."
           },
           "editable": {
             "type": "boolean",

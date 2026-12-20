@@ -32,7 +32,7 @@ REJECT_REASON = "Another offer was awarded for this request"
 
 def calc_budget(daily_rate: float, person_days: float) -> float:
     """Order budget = agreed daily rate x requested person-days, rounded to cents. The travel surcharge is not included
-    (its unit, per day or per assignment, is not agreed with Group 7 yet)."""
+    (Group 7 confirmed: the surcharge is per working day, same currency as the daily rate. Whether it is added to the budget is a team decision)."""
     return float((Decimal(str(daily_rate)) * Decimal(str(person_days))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
