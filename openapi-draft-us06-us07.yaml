@@ -1,13 +1,26 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-  version: 0.11.0-draft
+  version: 0.12.0-draft
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
     Status (0.10.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
     `GET /api/events`, and the events RequestStatusChanged, RequestSent, RequestSentKpi) are IMPLEMENTED in our backend. `cancel` and the
     duplicate/changed-payload rule (409) and `resubmit` are still proposals.
     Please comment on field names, status values and event names. Changing a field name in the implemented part is cheap now.
+
+    Agreed with Group 7 (20.12.2026): `travelSurcharge` and `travelSurchargeCap` are per working day, same currency as the daily rate. One POST /sourcing-requests per chosen supplier (same id, supplierId in the body), Group 7 delivers only to that supplier and answers 202 again for the same id + supplierId. Our contract version is the binding limit; Group 7 also checks against the lower of its own and our maxDailyRate.
+
+    Changes since 0.11.0-draft (US-10, award, reject and order, IMPLEMENTED in our backend):
+    - New `POST /api/requests/{requestId}/award` (Contract Manager, a person, never an API key): awards the SELECTED offer, rejects ALL other offers of the request,
+      creates the order (status ORDERED). Once per request (`409 ALREADY_AWARDED`), needs a selected offer (`409 NO_SELECTED_OFFER`). Answer `201` with `order` and `decisions`.
+    - Offer `status` is now SUBMITTED, SELECTED, AWARDED or REJECTED (`decidedAt`, `decisionReason`). After the award no new offers are taken (`409 REQUEST_ALREADY_ORDERED`).
+    - `GET /api/requests/{requestId}/award-preview`, `GET /api/orders`, `GET /api/orders/{orderId}`, `GET /api/orders/overview` (staff and read-only keys; no names for the read-only key).
+    - Order: `orderId`, `orderNumber`, `status`, `requestId`, `offerId`, `externalOfferId`, supplier, `expert`, role, level, `dailyRate`, `currency`, `travelSurcharge`, `startDate`, `endDate`,
+      `volumePersonDays`, `budget` (= daily rate x person-days of the request, travel surcharge NOT included), `contractReference`, `contractVersionNumber` (the pinned version), `departmentId`.
+    - Events (stored, readable with `GET /api/events?event_type=...`, optional webhook): `OfferAwarded` to Group 7 and Group 5 (offer, order, expert id, rate, period, budget, contract and version, no names),
+      `OfferRejected` to Group 7, one per other offer (`externalOfferId`, `reasonCode` ANOTHER_OFFER_AWARDED, `awardedExternalOfferId`).
+    - Open with Group 7: do you want the events (webhook `GROUP7_EVENT_URL`), or should we call your `POST /offers/{offerId}/decision`? (We do not call it yet.)
 
     Changes since 0.10.0-draft (US-09, compare offers and select an expert, IMPLEMENTED in our backend):
     - `POST /api/offers` accepts an optional `expert` object (the expert profile: `pseudonymId`, `displayName`, `roleId`, `seniority`, `skills`,
@@ -375,6 +388,58 @@ paths:
                 items:
                   $ref: '#/components/schemas/Offer'
 
+  /api/requests/{requestId}/award:
+    post:
+      tags: [Orders]
+      operationId: awardRequest
+      summary: The Contract Manager awards the selected offer, rejects the others, creates the order (US-10, implemented)
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 2000 }
+      responses:
+        '201': { description: "Order created. Body: { order, decisions: [{offerId, externalOfferId, supplierName, decision AWARDED|REJECTED}] }" }
+        '403': { description: Not a Contract Manager, or an API key }
+        '404': { description: REQUEST_NOT_FOUND }
+        '409': { description: ALREADY_AWARDED, NO_SELECTED_OFFER, REQUEST_NOT_SENT or OFFER_NOT_COMPLIANT }
+  /api/requests/{requestId}/award-preview:
+    get:
+      tags: [Orders]
+      operationId: awardPreview
+      summary: What the award would do (selected offer, offers to reject, budget) or the existing order
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+  /api/orders:
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: Orders (filter requestId, status)
+      responses:
+        '200': { description: OK }
+  /api/orders/{orderId}:
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { description: ORDER_NOT_FOUND }
+  /api/orders/overview:
+    get:
+      tags: [Orders]
+      operationId: ordersOverview
+      summary: Dashboard of the Contract Manager (awaiting award, awaiting selection, orders, budget per currency)
+      responses:
+        '200': { description: OK }
   /api/offers/{offerId}/select:
     post:
       tags: [Offers]

@@ -20,7 +20,7 @@ from ..audit import log
 from ..auth import READER, User, require_offer_intake, require_selector, require_staff
 from ..database import get_db
 from ..events import publish
-from ..models import ContractVersion, ExternalRequest, OfferExpert, OfferSelection, RequestDispatch, SupplierOffer
+from ..models import ContractVersion, ExternalRequest, OfferDecision, OfferExpert, OfferSelection, RequestDispatch, SupplierOffer, SupplierOrder
 from ..offer_rules import COMPLIANT, check_offer
 from ..schemas_offers import ExpertOut, OfferIn, OfferOut, SelectIn, SelectionOut
 
@@ -46,6 +46,7 @@ def offer_out(o: SupplierOffer, db: Session, user: User) -> OfferOut:
     request = db.get(ExternalRequest, o.request_id)
     profile = db.get(OfferExpert, o.id)
     selection = db.get(OfferSelection, o.id)
+    decision = db.get(OfferDecision, o.id)
     request_has_selection = db.scalar(select(OfferSelection.offer_id).where(OfferSelection.request_id == o.request_id)) is not None
     expert = None
     if profile is not None:
@@ -64,7 +65,8 @@ def offer_out(o: SupplierOffer, db: Session, user: User) -> OfferOut:
         awardable=o.compliance == COMPLIANT, contract_version_number=o.contract_version_number,
         max_daily_rate=o.max_daily_rate, travel_surcharge_cap=o.travel_cap,
         role_name=request.role.name, seniority_level=request.seniority_code,
-        status="SELECTED" if selection else "SUBMITTED",
+        status=decision.decision if decision else "SELECTED" if selection else "SUBMITTED",
+        decided_at=decision.decided_at if decision else None, decision_reason=decision.reason if decision else None,
         selectable=o.compliance == COMPLIANT and not request_has_selection, expert=expert,
         distance_to_max_rate=distance, distance_to_max_rate_percent=percent, distance_to_travel_cap=travel_distance,
         selection=SelectionOut(selected_by=selection.selected_by, selected_at=selection.selected_at, reason=selection.reason)
@@ -88,6 +90,8 @@ def receive_offer(data: OfferIn, response: Response, user: User = Depends(requir
         raise error(404, "REQUEST_NOT_FOUND", "Request not found")
     if item.status != "SENT":
         raise error(409, "REQUEST_NOT_SENT", f"The request is {item.status}, offers are only taken for SENT requests")
+    if db.scalar(select(SupplierOrder.id).where(SupplierOrder.request_id == item.id)) is not None:
+        raise error(409, "REQUEST_ALREADY_ORDERED", "This request is already awarded and ordered, no more offers are taken")
     dispatch = db.scalar(select(RequestDispatch).where(
         RequestDispatch.request_id == item.id, RequestDispatch.supplier_id == data.supplier_id))
     if dispatch is None:
@@ -140,7 +144,7 @@ SORTS = {"dailyRate", "availableFrom", "distanceToMaxRate", "receivedAt"}
 def list_offers(
     request_id: str | None = Query(default=None, alias="requestId"),
     compliance: str | None = Query(default=None, pattern="^(COMPLIANT|NON_COMPLIANT)$"),
-    status: str | None = Query(default=None, pattern="^(SUBMITTED|SELECTED)$"),
+    status: str | None = Query(default=None, pattern="^(SUBMITTED|SELECTED|AWARDED|REJECTED)$"),
     max_rate: float | None = Query(default=None, alias="maxRate", ge=0, description="Only offers with a daily rate up to this value"),
     availability: Literal["available", "proposed", "assigned"] | None = Query(default=None, description="Availability of the expert"),
     available_by: date | None = Query(default=None, alias="availableBy", description="Only experts available on or before this date (no date = not shown)"),

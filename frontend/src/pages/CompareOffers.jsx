@@ -8,6 +8,8 @@ import { api } from "../api.js";
 const fmt = (n) => (n === null || n === undefined ? "-" : Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const day = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString() : "-");
 const MIN_REASON = 10;
+const CHOSEN = ["SELECTED", "AWARDED"];
+const colClass = (o) => (CHOSEN.includes(o.status) ? "col-selected" : o.status === "REJECTED" || !o.awardable ? "offer-bad" : "");
 
 export default function CompareOffers({ request: r, canSelect, onChanged }) {
   const [filters, setFilters] = useState({ sortBy: "dailyRate", order: "asc", availability: "", maxRate: "", availableBy: "", showAll: false });
@@ -34,7 +36,7 @@ export default function CompareOffers({ request: r, canSelect, onChanged }) {
   }, [load]);
 
   const set = (key) => (e) => setFilters({ ...filters, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
-  const selectedOffer = (offers || []).find((o) => o.status === "SELECTED");
+  const selectedOffer = (offers || []).find((o) => CHOSEN.includes(o.status));
   const reasonOk = reason.trim().length >= MIN_REASON;
 
   async function confirm(o) {
@@ -115,7 +117,7 @@ export default function CompareOffers({ request: r, canSelect, onChanged }) {
 
       {error && <div className="error" role="alert">{error}</div>}
       {done && <div className="banner banner-ok" role="status">{done}</div>}
-      {selectedOffer && <div className="banner banner-info" role="status">An offer is selected for this request. No other offer can be selected.</div>}
+      {selectedOffer && <div className="banner banner-info" role="status">{selectedOffer.status === "AWARDED" ? "This request is awarded and ordered. The other offers are rejected." : "An offer is selected for this request. No other offer can be selected. The Contract Manager can now award it."}</div>}
       {offers === null && !error && <p className="muted">Loading offers...</p>}
       {offers && offers.length === 0 && <div className="empty">No offers match. Change the filters or wait for offers from Group 7.</div>}
 
@@ -127,8 +129,8 @@ export default function CompareOffers({ request: r, canSelect, onChanged }) {
               <tr>
                 <th scope="col">&nbsp;</th>
                 {offers.map((o) => (
-                  <th scope="col" key={o.offerId} className={o.status === "SELECTED" ? "col-selected" : o.awardable ? "" : "offer-bad"}>
-                    {o.externalOfferId}{o.status === "SELECTED" && <span className="pill cmp-ok sel-pill">SELECTED</span>}
+                  <th scope="col" key={o.offerId} className={colClass(o)}>
+                    {o.externalOfferId}{CHOSEN.includes(o.status) && <span className="pill cmp-ok sel-pill">{o.status}</span>}{o.status === "REJECTED" && <span className="pill cmp-bad sel-pill">REJECTED</span>}
                   </th>
                 ))}
               </tr>
@@ -137,19 +139,20 @@ export default function CompareOffers({ request: r, canSelect, onChanged }) {
               {rows.map(([label, render]) => (
                 <tr key={label}>
                   <th scope="row">{label}</th>
-                  {offers.map((o) => <td key={o.offerId} className={o.status === "SELECTED" ? "col-selected" : o.awardable ? "" : "offer-bad"}>{render(o)}</td>)}
+                  {offers.map((o) => <td key={o.offerId} className={colClass(o)}>{render(o)}</td>)}
                 </tr>
               ))}
               <tr>
                 <th scope="row">Selection</th>
                 {offers.map((o) => (
-                  <td key={o.offerId} className={o.status === "SELECTED" ? "col-selected" : o.awardable ? "" : "offer-bad"}>
-                    {o.status === "SELECTED" && (
+                  <td key={o.offerId} className={colClass(o)}>
+                    {CHOSEN.includes(o.status) && (
                       <div className="small">Selected by {o.selection.selectedBy} on {new Date(o.selection.selectedAt).toLocaleString()}.<br />Reason: {o.selection.reason}</div>
                     )}
-                    {o.status !== "SELECTED" && !o.awardable && <div className="small no">Cannot be selected: {o.reason}</div>}
-                    {o.status !== "SELECTED" && o.awardable && !canSelect && <span className="muted small">Only a Hiring Manager can select.</span>}
-                    {o.status !== "SELECTED" && o.awardable && canSelect && !o.selectable && <span className="muted small">Another offer is already selected.</span>}
+                    {o.status === "REJECTED" && <div className="small no">Rejected: {o.decisionReason}</div>}
+                    {o.status === "SUBMITTED" && !o.awardable && <div className="small no">Cannot be selected: {o.reason}</div>}
+                    {o.status === "SUBMITTED" && o.awardable && !canSelect && <span className="muted small">Only a Hiring Manager can select.</span>}
+                    {o.status === "SUBMITTED" && o.awardable && canSelect && !o.selectable && <span className="muted small">Another offer is already selected.</span>}
                     {o.selectable && canSelect && choosing !== o.offerId && (
                       <button type="button" className="primary" onClick={() => { setChoosing(o.offerId); setReason(""); setDone(""); }}>Select this expert</button>
                     )}

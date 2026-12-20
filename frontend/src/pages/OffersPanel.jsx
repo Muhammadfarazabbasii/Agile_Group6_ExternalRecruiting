@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import CompareOffers from "./CompareOffers.jsx";
+import AwardPanel from "./AwardPanel.jsx";
 
 // US-08: the offers of a SENT request. Every incoming offer (from Group 7) is checked automatically against the maximum
 // daily rate and the travel surcharge cap of the contract version that was stored when the request was sent. An offer over
@@ -9,7 +10,8 @@ import CompareOffers from "./CompareOffers.jsx";
 
 const fmt = (n) => (n === null || n === undefined ? "-" : Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-export default function OffersPanel({ request: r, canRecord, canSelect }) {
+export default function OffersPanel({ request: r, canRecord, canSelect, canAward }) {
+  const [round, setRound] = useState(0); // changes after an award, so the panels below load again
   const [offers, setOffers] = useState(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -102,7 +104,7 @@ export default function OffersPanel({ request: r, canRecord, canSelect }) {
                       <span className={`pill ${o.awardable ? "cmp-ok" : "cmp-bad"}`}>{o.compliance}</span>
                       {!o.awardable && <div className="small no">Cannot be awarded</div>}
                     </td>
-                    <td>{o.status === "SELECTED" ? <span className="pill cmp-ok">SELECTED</span> : "Submitted"}</td>
+                    <td>{o.status === "SUBMITTED" ? "Submitted" : <span className={`pill ${o.status === "REJECTED" ? "cmp-bad" : "cmp-ok"}`}>{o.status}</span>}</td>
                     <td className="reason">{o.reason || <span className="muted">Within the limits of version {o.contractVersionNumber}</span>}</td>
                     <td>{new Date(o.receivedAt).toLocaleString()}</td>
                   </tr>
@@ -113,7 +115,8 @@ export default function OffersPanel({ request: r, canRecord, canSelect }) {
         </>
       )}
 
-      {offers && offers.length > 0 && <CompareOffers request={r} canSelect={canSelect} onChanged={load} />}
+      {offers && offers.length > 0 && <CompareOffers key={`c${round}`} request={r} canSelect={canSelect} onChanged={() => { load(); setRound((n) => n + 1); }} />}
+      {offers && offers.length > 0 && <AwardPanel key={`a${round}`} request={r} canAward={canAward} onChanged={() => { load(); setRound((n) => n + 1); }} />}
 
       {canRecord && r.dispatches.length > 0 && (
         <form className="contract-form mt" onSubmit={record} aria-label="Record an offer">

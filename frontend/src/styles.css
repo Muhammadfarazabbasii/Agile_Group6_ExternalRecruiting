@@ -374,3 +374,16 @@ table.compare-table td textarea { width: 100%; margin: 4px 0; }
 .avail-proposed { background: #2a2512; color: #f0d98a; border-color: #7a6a2c; }
 .avail-assigned { background: #2a1517; color: #ffb0a6; border-color: #7a3b36; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* US-10 award and order, dashboard of the Contract Manager */
+.award { margin-top: 18px; }
+.award-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin: 10px 0; }
+.award-summary p { margin: 4px 0; }
+ul.plain { list-style: none; padding: 0; margin: 4px 0; }
+ul.plain li { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.order-card { border: 1px solid #1f6a47; background: #0f2e22; border-radius: 10px; padding: 12px 16px; margin-top: 8px; }
+.order-grid { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin: 8px 0 0; }
+.order-grid dt { color: var(--muted); }
+.order-grid dd { margin: 0; }
+.award textarea { width: 100%; display: block; margin: 4px 0 10px; }
+.award label.checkbox { display: block; margin: 6px 0 10px; }
