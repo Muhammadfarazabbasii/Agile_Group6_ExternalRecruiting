@@ -127,7 +127,9 @@ class OfferOut(BaseModel):
     # US-09
     role_name: str
     seniority_level: str
-    status: str  # SUBMITTED or SELECTED
+    status: str  # SUBMITTED, SELECTED, AWARDED or REJECTED (US-10)
+    decided_at: datetime | None = None
+    decision_reason: str | None = None
     selectable: bool  # COMPLIANT and no offer of this request is selected yet
     expert: ExpertOut | None
     distance_to_max_rate: float | None  # maximum daily rate minus the offered rate (0 = exactly at the limit)

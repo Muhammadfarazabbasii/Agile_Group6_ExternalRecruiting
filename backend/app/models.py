@@ -316,6 +316,58 @@ class OfferSelection(Base):
     reason: Mapped[str] = mapped_column(Text)
 
 
+class OfferDecision(Base):
+    """US-10: the decision about an offer when the Contract Manager awards the request: AWARDED (the selected offer) or
+    REJECTED (all other offers of the request). One row per offer. A new table, no change of `supplier_offer`."""
+
+    __tablename__ = "offer_decision"
+
+    offer_id: Mapped[str] = mapped_column(ForeignKey("supplier_offer.id"), primary_key=True)
+    request_id: Mapped[str] = mapped_column(ForeignKey("external_request.id"))
+    decision: Mapped[str] = mapped_column(String(10))  # AWARDED or REJECTED
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decided_by: Mapped[str] = mapped_column(String(100))
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class SupplierOrder(Base):
+    """US-10: the order that is created when the selected offer is awarded. `request_id` and `offer_id` are unique, so a
+    request can be awarded only once. Rate, period, budget and the contract version are copied here (pinned), so the order
+    does not change when offers or contracts change later."""
+
+    __tablename__ = "supplier_order"
+    __table_args__ = (UniqueConstraint("request_id"), UniqueConstraint("offer_id"))
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    order_number: Mapped[str] = mapped_column(String(30), unique=True)
+    status: Mapped[str] = mapped_column(String(20), default="ORDERED")
+    request_id: Mapped[str] = mapped_column(ForeignKey("external_request.id"))
+    offer_id: Mapped[str] = mapped_column(ForeignKey("supplier_offer.id"))
+    external_offer_id: Mapped[str] = mapped_column(String(100))
+    supplier_id: Mapped[str] = mapped_column(String(36))
+    supplier_name: Mapped[str] = mapped_column(String(200))
+    expert_id: Mapped[str] = mapped_column(String(100))
+    expert_pseudonym_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    expert_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    role_id: Mapped[str] = mapped_column(String(64))
+    role_name: Mapped[str] = mapped_column(String(200))
+    seniority_code: Mapped[str] = mapped_column(String(20))
+    daily_rate: Mapped[float] = mapped_column(Numeric(10, 2, asdecimal=False))
+    currency: Mapped[str] = mapped_column(String(3))
+    travel_surcharge: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False), nullable=True)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    volume_person_days: Mapped[float] = mapped_column(Numeric(10, 2, asdecimal=False))
+    budget: Mapped[float] = mapped_column(Numeric(14, 2, asdecimal=False))  # daily rate x person-days, without travel surcharge
+    contract_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    contract_version_id: Mapped[str] = mapped_column(String(36))
+    contract_version_number: Mapped[int] = mapped_column(Integer)
+    department_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class EventOutbox(Base):
     """US-07: events we publish (RequestStatusChanged, RequestSent, RequestSentKpi). Every event is stored here first, so
     nothing is lost; other groups can read them with GET /api/events. If a webhook address is set for the receiver, we also

@@ -8,7 +8,7 @@ import OffersPanel from "./OffersPanel.jsx";
 
 const STEPS = ["DRAFT", "APPROVED", "SENT"];
 
-export default function RequestDetail({ request: r, canApprove, canSelect, onChanged, onClose }) {
+export default function RequestDetail({ request: r, canApprove, canSelect, canAward, onChanged, onClose }) {
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [suppliers, setSuppliers] = useState(null);
@@ -183,7 +183,7 @@ export default function RequestDetail({ request: r, canApprove, canSelect, onCha
               </tbody>
             </table>
           </div>}
-          {r.dispatches.length > 0 && <OffersPanel request={r} canRecord={canApprove} canSelect={canSelect} />}
+          {r.dispatches.length > 0 && <OffersPanel request={r} canRecord={canApprove} canSelect={canSelect} canAward={canAward} />}
         </>
       )}
     </section>

@@ -8,6 +8,7 @@ Done so far (Sprint 1 and 2):
 - US-05 Travel surcharge cap per contract version (own endpoint and box on the version page)
 - US-06 Create External Expert Request (request form with the maximum daily rate, saved as DRAFT, intake for Groups 1 and 3)
 - US-07 Approve and Send Request to Suppliers (Sourcing Manager approves or rejects, chooses suppliers, contract version is pinned, Group 7 gets the request)
+- US-10 Award, Reject and Order (Contract Manager awards the selected offer, rejects the others, order with budget and pinned contract version, events OfferAwarded and OfferRejected, dashboard of the Contract Manager)
 - US-09 Compare Offers and Select Expert (side-by-side comparison, filters and sorting, select with mandatory reason, only COMPLIANT, status SELECTED, event ExternalExpertSelected)
 - US-08 Check Offers Against Price Limits (offers from Group 7 are checked against the pinned contract version: maximum daily rate and travel surcharge cap; NON_COMPLIANT with reason, not awardable; late offers rejected)
 
@@ -60,7 +61,7 @@ cd backend
 python -m pytest
 ```
 
-Expected: `392 passed` (US-01 to US-06 as before, the request flow and the login for US-07, the keys of the other groups, 23 for US-08, 16 for US-09, and a few for the cloud settings). The tests use a fake Group 7, no real connection is needed.
+Expected: `409 passed` (US-01 to US-06 as before, the request flow and the login for US-07, the keys of the other groups, 23 for US-08, 16 for US-09, 17 for US-10, and a few for the cloud settings). The tests use a fake Group 7, no real connection is needed.
 
 ## Try US-02 by hand
 

@@ -286,6 +286,7 @@ export default function Requests({ userKey, focusRequestId }) {
           request={requests.find((r) => r.requestId === openId)}
           canApprove={canApprove}
           canSelect={canCreate}
+          canAward={userKey === "CONTRACT_MANAGER"}
           onChanged={load}
           onClose={() => setOpenId(null)}
         />

@@ -192,3 +192,11 @@ def require_selector(user: User = Depends(current_user)) -> User:
     if user.role != HIRING_MANAGER or user.api_key:
         raise HTTPException(status_code=403, detail="Only a Hiring Manager can select an offer")
     return user
+
+
+def require_awarder(user: User = Depends(current_user)) -> User:
+    """US-10: the Contract Manager awards the selected offer, rejects the others and creates the order. Only a person who
+    logged in, never an API key of another group."""
+    if user.role != CONTRACT_MANAGER or user.api_key:
+        raise HTTPException(status_code=403, detail="Only a Contract Manager can award an offer")
+    return user

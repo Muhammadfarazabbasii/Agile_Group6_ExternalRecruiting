@@ -99,6 +99,10 @@ export const api = {
     const q = new URLSearchParams({ requestId, ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined)) });
     return request(`/api/offers?${q.toString()}`);
   },
+  // US-10 award, order, dashboard of the Contract Manager
+  awardPreview: (requestId) => request(`/api/requests/${requestId}/award-preview`),
+  award: (requestId, note) => post(`/api/requests/${requestId}/award`, note ? { note } : {}),
+  ordersOverview: () => request("/api/orders/overview"),
   // US-09 select an offer (the reason is mandatory)
   selectOffer: (offerId, reason) => post(`/api/offers/${offerId}/select`, { reason }),
   recordOffer: (body) => post("/api/offers", body),

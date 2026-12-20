@@ -448,3 +448,23 @@ Offers of the suppliers come from Group 7 and are checked automatically.
 **Rules:** only COMPLIANT (`409 OFFER_NOT_COMPLIANT`), reason mandatory with at least 10 characters (`422 REASON_REQUIRED`), one selected offer per request (`409 ALREADY_SELECTED`). Selecting the same offer again returns `200` and changes nothing. Stored in the new tables `offer_selection` and `offer_expert`, written to the audit trail (action `SELECT`).
 
 **Event `ExternalExpertSelected`:** `expertId`, `expertPseudonymId`, `offerId`, `externalOfferId`, `requestId`, `sourceReference`, `roleId`, `seniorityLevel`, `team`, `teamId`, `departmentId`, `supplierId`, `contractId`, `fte`, `onsite`, `startDate`, `endDate`, `selectedAt`. No rates, no names. Read with `GET /api/events?event_type=ExternalExpertSelected&after_id=...` or as a webhook (`GROUP2_EVENT_URL`, `GROUP3_EVENT_URL`, `GROUP4_EVENT_URL`, `GROUP5_EVENT_URL`).
+
+## US-10 Award, reject and order - version 0.12.0-draft (implemented)
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| POST | `/api/requests/{id}/award` body `{"note": "..."}` (optional) | Contract Manager (a person who logged in; never an API key) | Award the selected offer, reject all other offers, create the order |
+| GET | `/api/requests/{id}/award-preview` | staff | What the award will do (confirmation screen), or the existing order |
+| GET | `/api/orders`, `/api/orders/{orderId}` | staff and read-only keys | Orders (filter `requestId`, `status`) |
+| GET | `/api/orders/overview` | staff | Dashboard data of the Contract Manager |
+
+**Rules:** the request needs a selected offer (`409 NO_SELECTED_OFFER`). A request can be awarded once (`409 ALREADY_AWARDED`, the database also enforces it). Order status is `ORDERED`. Offer status becomes `AWARDED` (the selected one) or `REJECTED` (all others, also NON_COMPLIANT ones). After the award `POST /api/offers` answers `409 REQUEST_ALREADY_ORDERED`.
+
+**Order:** `orderId`, `orderNumber`, `status`, `requestId`, `offerId`, `externalOfferId`, `supplierId`, `supplierName`, `expert` (`expertId`, `pseudonymId`, `displayName`), `roleId`, `roleName`, `seniorityLevel`, `dailyRate`, `currency`, `travelSurcharge`, `startDate`, `endDate`, `volumePersonDays`, `budget`, `budgetBasis`, `contractReference`, `contractVersionNumber`, `departmentId`, `note`, `createdBy`, `createdAt`. **Budget** = agreed daily rate x requested person-days, rounded to cents. The travel surcharge is shown but not included (per day or per assignment is not agreed with Group 7). Rate, period, budget and the contract version are copied into the order and do not change later. The read-only key gets no `displayName`.
+
+**Events** (stored, read with `GET /api/events?event_type=...&after_id=...`, optional webhooks):
+- `OfferAwarded` to Group 7 and Group 5: `orderId`, `orderNumber`, `orderStatus`, `offerId`, `externalOfferId`, `requestId`, `supplierId`, `expertId`, `expertPseudonymId`, `roleId`, `seniorityLevel`, `departmentId`, `dailyRate`, `currency`, `travelSurcharge`, `startDate`, `endDate`, `volumePersonDays`, `budget`, `contractId`, `contractVersionNumber`, `awardedAt`. This is the agreed rate that Group 5 asked for.
+- `OfferRejected` to Group 7, one per other offer: `offerId`, `externalOfferId`, `requestId`, `supplierId`, `expertId`, `reasonCode` (`ANOTHER_OFFER_AWARDED`), `reason`, `awardedOfferId`, `awardedExternalOfferId`, `rejectedAt`.
+- Webhook settings: `GROUP7_EVENT_URL`, `GROUP5_EVENT_URL`. Not set = stored only.
+
+**Open with Group 7:** events (their webhook) or our call to their `POST /offers/{offerId}/decision`? Until they decide, we only publish the events.

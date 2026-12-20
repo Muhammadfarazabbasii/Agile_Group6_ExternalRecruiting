@@ -11,6 +11,7 @@ import { COMPANY, PRODUCT } from "./config.js";
 const USERS = {
   SOURCING_MANAGER: { name: "abbasi", role: "SOURCING_MANAGER", label: "Sourcing Manager (can edit)" },
   HIRING_MANAGER: { name: "abbasi", role: "HIRING_MANAGER", label: "Hiring Manager (can create requests)" },
+  CONTRACT_MANAGER: { name: "abbasi", role: "CONTRACT_MANAGER", label: "Contract Manager (awards and orders)" },
 };
 
 // One tab per area of work. A new feature adds a page file and one line here.
@@ -30,7 +31,7 @@ function tabFromHash() {
 const ROLE_LABELS = {
   SOURCING_MANAGER: "Sourcing Manager (can edit)",
   HIRING_MANAGER: "Hiring Manager (can create requests)",
-  CONTRACT_MANAGER: "Contract Manager",
+  CONTRACT_MANAGER: "Contract Manager (awards and orders)",
   VIEWER: "Guest (view only)",
 };
 

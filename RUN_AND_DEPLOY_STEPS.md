@@ -32,7 +32,7 @@ Open `http://localhost:5173`. At the top right you switch between Sourcing Manag
 ```
 $env:AUTH_MODE="login"
 $env:SECRET_KEY="a-long-random-text-of-30-characters-or-more"
-$env:APP_USERS="abbasi:<password1>:SOURCING_MANAGER;hiring:<password2>:HIRING_MANAGER;guest:<password3>:VIEWER"
+$env:APP_USERS="abbasi:<password1>:SOURCING_MANAGER;hiring:<password2>:HIRING_MANAGER;contract:<password4>:CONTRACT_MANAGER;guest:<password3>:VIEWER"
 $env:SEED_CATALOGUE="true"
 $env:ENABLE_GROUP7_SUPPLIERS="true"
 $env:API_KEYS="group1:<long-key-1>;group3:<long-key-3>;group5:<long-key-5>:READER;group7:<long-key-7>:OFFER_INTAKE"
