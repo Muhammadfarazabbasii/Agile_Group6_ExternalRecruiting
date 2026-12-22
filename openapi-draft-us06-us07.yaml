@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-  version: 0.12.0-draft
+  version: 0.13.0-draft
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
     Status (0.10.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
@@ -10,6 +10,17 @@ info:
     Please comment on field names, status values and event names. Changing a field name in the implemented part is cheap now.
 
     Agreed with Group 7 (20.12.2026): `travelSurcharge` and `travelSurchargeCap` are per working day, same currency as the daily rate. One POST /sourcing-requests per chosen supplier (same id, supplierId in the body), Group 7 delivers only to that supplier and answers 202 again for the same id + supplierId. Our contract version is the binding limit; Group 7 also checks against the lower of its own and our maxDailyRate.
+
+    Changes since 0.12.0-draft (US-11, hand over the selected expert, IMPLEMENTED in our backend; the event spec is in `EVENTS_HANDOVER.md`):
+    - `ExternalExpertSelected` is now sent when the ORDER is created (award, US-10), not at the selection (US-09). The payload is reduced to
+      `orderId`, `expertId`, `roleId`, `roleName`, `seniorityLevel`, `startDate`, `endDate`, `team`, `teamId` plus the envelope and `idempotencyKey`.
+      No rate, no name, no supplier, no budget, no offer data. (Removed from the draft: `sourceReference`, `departmentId`, `supplierId`, `contractId`, `fte`, `onsite`, `expertPseudonymId`, `offerId`.)
+    - New events `ExternalExpertChanged` (extension, with `previousEndDate`, `changeType` EXTENSION) and `ExternalExpertCancelled` (`cancelledAt`, `lastDay`, null = whole order cancelled). Receivers: Groups 2, 3, 4, 5.
+    - Idempotency: every event has `idempotencyKey` = `<orderId>:<SELECTED|CHANGED|CANCELLED>:<counter>`. A webhook call carries the same value in the header `Idempotency-Key`; a retry has the same key and the same `eventId`.
+      SELECTED and CANCELLED exist once per order (the database enforces it), CHANGED counts 1, 2, 3. A receiver should store the keys and ignore a key it has.
+    - New for the Contract Manager: `POST /api/orders/{orderId}/extend`, `POST /api/orders/{orderId}/cancel`, `GET /api/orders/{orderId}/handover`; `POST /api/events/{id}/redeliver` (send again after a failed webhook call).
+    - New API key role `EVENT_READER` for Groups 2, 3, 4: the key can only call `GET /api/events` and sees only the events that were sent to its own group.
+    - Not yet: the completion status that Group 4 sends back (IN). Open: how it comes (webhook to us or a call of ours to their API).
 
     Changes since 0.11.0-draft (US-10, award, reject and order, IMPLEMENTED in our backend):
     - New `POST /api/requests/{requestId}/award` (Contract Manager, a person, never an API key): awards the SELECTED offer, rejects ALL other offers of the request,
@@ -440,6 +451,79 @@ paths:
       summary: Dashboard of the Contract Manager (awaiting award, awaiting selection, orders, budget per currency)
       responses:
         '200': { description: OK }
+  /api/orders/{orderId}/extend:
+    post:
+      tags: [Orders]
+      operationId: extendOrder
+      summary: Extend the order (US-11, implemented). Sends ExternalExpertChanged
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newEndDate]
+              properties:
+                newEndDate: { type: string, format: date, description: Must be later than the current end date }
+                additionalPersonDays: { type: number, description: Optional, the budget is calculated again }
+                reason: { type: string }
+      responses:
+        '200': { description: The order. The same new end date again changes nothing and sends nothing }
+        '403': { description: Only the Contract Manager (a person, no API key) }
+        '409': { description: ORDER_CANCELLED or INVALID_END_DATE }
+  /api/orders/{orderId}/cancel:
+    post:
+      tags: [Orders]
+      operationId: cancelOrder
+      summary: Cancel the order or end it early (US-11, implemented). Sends ExternalExpertCancelled
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10 }
+                lastDay: { type: string, format: date, description: Early termination, last working day. Without it the whole order is cancelled }
+      responses:
+        '200': { description: The order with status CANCELLED. Cancelling again changes nothing and sends nothing }
+        '403': { description: Only the Contract Manager (a person, no API key) }
+        '422': { description: REASON_REQUIRED or INVALID_LAST_DAY }
+  /api/orders/{orderId}/handover:
+    get:
+      tags: [Orders]
+      operationId: orderHandover
+      summary: The hand-over events of an order and how they were delivered
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+  /api/events:
+    get:
+      tags: [Events]
+      operationId: listEvents
+      summary: Poll the events (cursor after_id). A key with the role EVENT_READER sees only the events sent to its own group
+      parameters:
+        - { name: after_id, in: query, schema: { type: integer, default: 0 } }
+        - { name: event_type, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 100, maximum: 500 } }
+      responses:
+        '200': { description: Oldest first. Store the highest id you processed }
+  /api/events/{eventId}/redeliver:
+    post:
+      tags: [Events]
+      operationId: redeliverEvent
+      summary: Send an event again to the receivers whose webhook call failed (Sourcing or Contract Manager)
+      parameters:
+        - { name: eventId, in: path, required: true, schema: { type: integer }, description: The numeric `id` from GET /api/events }
+        - { name: receiver, in: query, schema: { type: string }, description: Only this group, for example group2 }
+      responses:
+        '200': { description: The new delivery status. Same payload and same Idempotency-Key as the first call }
   /api/offers/{offerId}/select:
     post:
       tags: [Offers]
@@ -447,7 +531,7 @@ paths:
       summary: The Hiring Manager selects an offer (US-09, implemented)
       description: |
         Only a COMPLIANT offer can be selected, a reason is mandatory (at least 10 characters), one offer per request.
-        The offer gets the status SELECTED and the event `ExternalExpertSelected` is published. Only for a person (Hiring Manager), not for API keys.
+        The offer gets the status SELECTED (no event yet, the hand-over starts with the order). Only for a person (Hiring Manager), not for API keys.
       parameters:
         - { name: offerId, in: path, required: true, schema: { type: string }, description: Our `offerId` from the offer answer }
       requestBody:
@@ -655,16 +739,38 @@ webhooks:
           description: Accepted
   ExternalExpertSelected:
     post:
-      summary: Group 6 to Groups 2, 3 and 4 - an expert is selected for a request (draft, details in US-11, not implemented)
-      description: |
-        Draft of the payload so Group 3 can plan their capacity outlook and Group 2 can prepare the onboarding. Contains no rates and no personal data beyond the expert ID.
-        Changes and cancellations will use ExternalExpertChanged and ExternalExpertCancelled with the same fields.
+      summary: Group 6 to Groups 2, 3, 4 and 5 - the order is created, here is the expert (US-11, implemented)
+      description: Header `Idempotency-Key` = `idempotencyKey` of the body. Answer 2xx = delivered. Without a webhook address the event can be polled with GET /api/events.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/ExternalExpertSelectedEvent'
+      responses:
+        '202':
+          description: Accepted (a repeated Idempotency-Key should also be answered 2xx and ignored)
+  ExternalExpertChanged:
+    post:
+      summary: Group 6 to Groups 2, 3, 4 and 5 - the order was extended (US-11, implemented)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExternalExpertChangedEvent'
+      responses:
+        '202':
+          description: Accepted
+  ExternalExpertCancelled:
+    post:
+      summary: Group 6 to Groups 2, 3, 4 and 5 - the order was cancelled or ended early (US-11, implemented)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExternalExpertCancelledEvent'
       responses:
         '202':
           description: Accepted
@@ -1006,52 +1112,50 @@ components:
             previousStatus:
               $ref: '#/components/schemas/RequestStatus'
 
+    ExpertHandoverFields:
+      type: object
+      required: [orderId, expertId, roleId, seniorityLevel, startDate, endDate, idempotencyKey]
+      properties:
+        orderId: { type: string, format: uuid }
+        expertId: { type: string, description: Expert ID of Group 7 (for example exp-017). No name, no other personal data }
+        roleId: { type: string, format: uuid, description: Role from the Group 6 catalogue }
+        roleName: { type: string }
+        seniorityLevel: { $ref: '#/components/schemas/SeniorityLevel' }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        team: { type: string, nullable: true, description: Team of the requester }
+        teamId: { type: string, nullable: true, description: Same value as team (for Group 3) }
+        idempotencyKey: { type: string, description: "orderId:KIND:counter. Same for every retry. The webhook header Idempotency-Key has the same value" }
     ExternalExpertSelectedEvent:
+      description: Sent once per order, when the order is created. No rate and no other personal data.
       allOf:
         - $ref: '#/components/schemas/EventEnvelope'
+        - $ref: '#/components/schemas/ExpertHandoverFields'
         - type: object
-          required: [expertId, requestId, roleId, seniorityLevel, team, startDate, endDate]
           properties:
-            eventType:
-              const: ExternalExpertSelected
-            expertId:
-              type: string
-              description: Expert ID created by Group 7 (for example exp-017). It comes with the offer. No names, so nobody counts the same person twice.
-            requestId:
-              type: string
-              format: uuid
-            sourceReference:
-              type: string
-              description: The capacity-gap ID that Group 3 sent, so they can close the gap.
-            roleId:
-              type: string
-            seniorityLevel:
-              $ref: '#/components/schemas/SeniorityLevel'
-            team:
-              type: string
-              description: Team of the requester. Group 3 knows it as `teamId` (same value).
-            teamId:
-              type: string
-              description: Same value as `team`, for Group 3.
-            departmentId:
-              type: string
-            supplierId:
-              type: string
-              description: Text ID of the supplier at Group 7 (sup-01).
-            contractId:
-              type: string
-              description: Framework contract reference (fc-2027).
-            fte:
-              type: number
-              description: Share of a full-time position (at most 1), if the request had one.
-            onsite:
-              type: boolean
-            startDate:
-              type: string
-              format: date
-            endDate:
-              type: string
-              format: date
+            eventType: { const: ExternalExpertSelected }
+    ExternalExpertChangedEvent:
+      description: Sent after an extension of the order. `endDate` is the new end date.
+      allOf:
+        - $ref: '#/components/schemas/EventEnvelope'
+        - $ref: '#/components/schemas/ExpertHandoverFields'
+        - type: object
+          required: [previousEndDate, changeType]
+          properties:
+            eventType: { const: ExternalExpertChanged }
+            changeType: { type: string, enum: [EXTENSION] }
+            previousEndDate: { type: string, format: date }
+    ExternalExpertCancelledEvent:
+      description: Sent once per order, after a cancellation (lastDay null) or an early termination (lastDay set, `endDate` = lastDay).
+      allOf:
+        - $ref: '#/components/schemas/EventEnvelope'
+        - $ref: '#/components/schemas/ExpertHandoverFields'
+        - type: object
+          required: [cancelledAt]
+          properties:
+            eventType: { const: ExternalExpertCancelled }
+            cancelledAt: { type: string, format: date-time }
+            lastDay: { type: string, format: date, nullable: true }
 
     Error:
       type: object
@@ -1072,20 +1176,22 @@ x-open-questions:
       Is that enough for the KPI compliant versus non-compliant? Do you prefer a webhook (which URL) or GET /api/events?
   - group: 2
     question: >
-      ExternalExpertSelected (draft, not implemented, needs US-11): which fields do you need to start onboarding of an external expert? We propose expertId (Group 7),
-      requestId, sourceReference, roleId, seniorityLevel, supplierId, contractId, team, departmentId, startDate, endDate, onsite and no personal data. We have no
-      `location` field, only `onsite`. Is that enough? Delivery as HTTPS webhook with X-API-Key: which URL?
+      ExternalExpertSelected / Changed / Cancelled (US-11, implemented, see EVENTS_HANDOVER.md): the event has only expertId (Group 7), orderId, roleId, roleName, seniorityLevel,
+      startDate, endDate, team/teamId and an idempotencyKey. Is that enough to prepare the onboarding? The name of the person is NOT in the event: where do you get it
+      (from Group 7 with the expertId)? Do you want a webhook (which URL, with header Idempotency-Key) or polling with a key (role EVENT_READER)?
   - group: 5
     question: >
-      Do you need the agreed daily rate in ExternalExpertSelected? It exists only after the offer/order steps (planned). Do you read the audit trail by polling
-      (`after_id`) once a day? Which entities do you need (contract_version, supplier, role ...)?
+      The agreed rate is in OfferAwarded (0.12.0-draft). ExternalExpertSelected / Changed / Cancelled (0.13.0-draft) go to you without a rate. Is that what you need?
+      Do you read the audit trail by polling (`after_id`) once a day? Which entities do you need (contract_version, supplier, role ...)?
   - group: 3
     question: >
       ANSWERED by Group 3 (0.7.0-draft): they send person-days and fte, Team Lead chooses roleId and seniority from our catalogue, Group 3 creates the
       sourceReference, polling for status, one shared event, webhooks, API key per group. STILL OPEN for them: our proposal to split a gap above 1.0 FTE into one request
       per position, each with its own sourceReference (for example gap-123-1, gap-123-2). Is that fine?
   - group: 3
-    question: Planned external capacity (ExternalExpertSelected) needs the expert selection and comes later. Is it enough for you to get RequestStatusChanged until then?
+    question: >
+      ExternalExpertSelected / Changed / Cancelled are implemented (0.13.0-draft): after an order is created you get one event with expertId, roleId, seniorityLevel, team/teamId, startDate, endDate
+      (no fte, no sourceReference, because the event must contain only these fields: do you need `fte` or `sourceReference` to close the gap?). Please tell us how you receive it (webhook URL or polling).
   - group: 1
     question: >
       ANSWERED in 0.8.0-draft: authentication (X-API-Key, available now), required event fields, 409 documented, hiringManager is a name, several positions as

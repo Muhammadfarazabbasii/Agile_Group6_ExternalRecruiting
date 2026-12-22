@@ -404,7 +404,7 @@ Open with Group 7: `/sourcing-requests` and the `RequestSent` event. Group 7 is 
 - **Endpoints for the connector:** `GET /api/catalogue` (also `GET /api/seniority-levels`), `GET /api/suppliers`, `GET /api/framework-contracts`, `GET /api/framework-contracts/{id}/versions`, `GET /api/contract-versions/{id}`, `GET /api/contract-versions/{id}/rates`. Real example answers (fictional data): `docs/group5/SAMPLE_RESPONSES.md` and `docs/group5/sample-responses.json`. They are generated from the code with `python make_sample_responses.py` in the `backend` folder.
 - **Audit trail:** `GET /api/audit-log?after_id=<last id>&limit=500` (oldest first, store the highest `id`), optional `entity=contract_version&entity=supplier`. Entries: `id`, `created_at`, `actor`, `entity`, `entity_id`, `action`, `detail`.
 - **Field names:** the Sprint 1 and 2 endpoints above use `snake_case`, the request endpoints and the events use `camelCase`.
-- **ExternalExpertSelected (draft, sent since US-09):** the one shared event for an expert that was selected (it replaces the name `ExternalExpertPlanned`). It is published when the Hiring Manager selects an offer (see US-09 below). Fields as drafted in the interface draft; receivers Groups 2, 3, 4, 5, still to be agreed.
+- **ExternalExpertSelected (sent since US-11, when the order is created):** the one shared event for a selected expert (it replaces the name `ExternalExpertPlanned`). Fields and rules: see US-11 below and `EVENTS_HANDOVER.md`.
 
 ## US-08 Offers and price check - version 0.10.0-draft (implemented)
 
@@ -447,7 +447,7 @@ Offers of the suppliers come from Group 7 and are checked automatically.
 
 **Rules:** only COMPLIANT (`409 OFFER_NOT_COMPLIANT`), reason mandatory with at least 10 characters (`422 REASON_REQUIRED`), one selected offer per request (`409 ALREADY_SELECTED`). Selecting the same offer again returns `200` and changes nothing. Stored in the new tables `offer_selection` and `offer_expert`, written to the audit trail (action `SELECT`).
 
-**Event `ExternalExpertSelected`:** `expertId`, `expertPseudonymId`, `offerId`, `externalOfferId`, `requestId`, `sourceReference`, `roleId`, `seniorityLevel`, `team`, `teamId`, `departmentId`, `supplierId`, `contractId`, `fte`, `onsite`, `startDate`, `endDate`, `selectedAt`. No rates, no names. Read with `GET /api/events?event_type=ExternalExpertSelected&after_id=...` or as a webhook (`GROUP2_EVENT_URL`, `GROUP3_EVENT_URL`, `GROUP4_EVENT_URL`, `GROUP5_EVENT_URL`).
+**Event:** no event at the selection any more. The hand-over starts when the order is created (US-10/US-11, see below).
 
 ## US-10 Award, reject and order - version 0.12.0-draft (implemented)
 
@@ -470,3 +470,23 @@ Offers of the suppliers come from Group 7 and are checked automatically.
 **Open with Group 7:** events (their webhook) or our call to their `POST /offers/{offerId}/decision`? Until they decide, we only publish the events.
 
 **Unit of the travel surcharge (agreed with Group 7, 20.12.2026):** `travelSurcharge` of an offer and the `travelSurchargeCap` of the contract version are both **per working day** and in the same currency as the daily rate. The price check compares them directly.
+
+## US-11 Hand over the selected expert - version 0.13.0-draft (implemented)
+
+Full spec for Groups 2, 3, 4, 5: `EVENTS_HANDOVER.md`.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| POST | `/api/orders/{orderId}/extend` `{"newEndDate": "...", "additionalPersonDays": 20, "reason": "..."}` | Contract Manager (a person) | Extend the order, event `ExternalExpertChanged` |
+| POST | `/api/orders/{orderId}/cancel` `{"reason": "...", "lastDay": "..."}` | Contract Manager (a person) | Cancel (no `lastDay`) or end early, event `ExternalExpertCancelled`, status `CANCELLED` |
+| GET | `/api/orders/{orderId}/handover` | staff | The hand-over events of the order and their delivery |
+| GET | `/api/events?after_id=&event_type=&limit=` | staff, `READER` keys, `EVENT_READER` keys | Poll the events (an `EVENT_READER` key sees only the events sent to its group) |
+| POST | `/api/events/{id}/redeliver` | Sourcing or Contract Manager (a person) | Send an event again to the receivers whose webhook call failed |
+
+**Events** (to Groups 2, 3, 4 and 5): `ExternalExpertSelected` (once, when the order is created), `ExternalExpertChanged` (each extension), `ExternalExpertCancelled` (once). Content: `orderId`, `expertId`, `roleId`, `roleName`, `seniorityLevel`, `startDate`, `endDate`, `team`, `teamId`, `idempotencyKey` and the envelope (`eventId`, `eventType`, `occurredAt`, `version`, `requestId`). No rate, no name, no supplier, no budget.
+
+**No duplicates:** `idempotencyKey` = `orderId:KIND:counter` (also the webhook header `Idempotency-Key`). SELECTED and CANCELLED exist once per order (unique key in the table `order_handover`), CHANGED counts up. Extending to the same end date again, cancelling again, awarding again: answered, nothing is sent twice. A retry has the same `eventId` and key.
+
+**Rules:** extension needs a later end date (`409 INVALID_END_DATE`), a cancelled order cannot be extended (`409 ORDER_CANCELLED`), cancelling needs a reason of at least 10 characters (`422 REASON_REQUIRED`), `lastDay` between start and end date (`422 INVALID_LAST_DAY`). An extension with `additionalPersonDays` calculates the budget again. A cancelled order is not counted in the budget total, and its request cannot be awarded again.
+
+**Keys:** `EVENT_READER` is a new role for the keys of Groups 2, 3 and 4 (`API_KEYS=group2:<key>:EVENT_READER;...`). The key name must be the group name (`group2`), because the events are filtered by it. The key can read nothing but its own events.

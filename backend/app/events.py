@@ -5,7 +5,8 @@ environment, the event is also posted there (best effort: a failing receiver nev
   RequestSent          -> Group 7: GROUP7_EVENT_URL (the API call POST /sourcing-requests carries the same data)
   RequestSentKpi       -> Group 5: GROUP5_EVENT_URL
   OfferChecked         -> Group 5 (US-08)
-  ExternalExpertSelected -> Groups 2, 3, 4, 5 (US-09, draft): GROUP2/3/4/5_EVENT_URL
+  ExternalExpertSelected / ExternalExpertChanged / ExternalExpertCancelled -> Groups 2, 3, 4, 5 (US-11, see handover.py):
+                          GROUP2/3/4/5_EVENT_URL. A webhook call carries the header Idempotency-Key (= payload.idempotencyKey)
 Without an address the event is only stored and can be read with GET /api/events.
 """
 import os
@@ -35,26 +36,30 @@ def next_version(db: Session, request_id: str, event_type: str) -> int:
     return (count or 0) + 1
 
 
+def deliver(receiver: str, payload: dict, transport=None) -> str:
+    """One webhook call. Returns the text for `delivery`. The header Idempotency-Key is the same for every retry, so a receiver
+    can ignore an event it already has."""
+    url = os.getenv(RECEIVER_URLS[receiver], "").strip()
+    if not url:
+        return "stored only (no address set)"
+    try:
+        kwargs = {"timeout": 3.0}
+        if transport is not None:
+            kwargs["transport"] = transport
+        headers = {"Idempotency-Key": str(payload.get("idempotencyKey") or payload["eventId"])}
+        with httpx.Client(**kwargs) as http:
+            http.post(url, json=payload, headers=headers).raise_for_status()
+        return "delivered"
+    except Exception as e:  # noqa: BLE001 - any problem is only noted, never raised
+        return f"failed: {type(e).__name__}"
+
+
 def publish(db: Session, event_type: str, request_id: str, receivers: list[str], data: dict, transport=None) -> EventOutbox:
     event_id = str(uuid.uuid4())
     occurred = datetime.now(timezone.utc)
     payload = {"eventId": event_id, "eventType": event_type, "occurredAt": occurred.isoformat(),
                "version": next_version(db, request_id, event_type), "requestId": request_id, **data}
-    delivery = {}
-    for receiver in receivers:
-        url = os.getenv(RECEIVER_URLS[receiver], "").strip()
-        if not url:
-            delivery[receiver] = "stored only (no address set)"
-            continue
-        try:
-            kwargs = {"timeout": 3.0}
-            if transport is not None:
-                kwargs["transport"] = transport
-            with httpx.Client(**kwargs) as http:
-                http.post(url, json=payload).raise_for_status()
-            delivery[receiver] = "delivered"
-        except Exception as e:  # noqa: BLE001 - any problem is only noted, never raised
-            delivery[receiver] = f"failed: {type(e).__name__}"
+    delivery = {receiver: deliver(receiver, payload, transport) for receiver in receivers}
     row = EventOutbox(event_id=event_id, event_type=event_type, occurred_at=occurred, request_id=request_id,
                       payload=payload, delivery=delivery)
     db.add(row)

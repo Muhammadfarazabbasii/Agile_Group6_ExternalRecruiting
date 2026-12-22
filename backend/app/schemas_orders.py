@@ -113,3 +113,36 @@ class Overview(BaseModel):
     orders: list[OrderOut]
     order_count: int
     total_budget: dict[str, float]  # per currency
+
+
+class ExtendIn(BaseModel):
+    model_config = CAMEL
+
+    new_end_date: date
+    additional_person_days: float | None = Field(default=None, gt=0, le=100000, description="Optional: person-days of the extension. The budget is calculated again")
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class CancelIn(BaseModel):
+    model_config = CAMEL
+
+    reason: str | None = Field(default=None, max_length=2000, description="Mandatory, at least 10 characters")
+    last_day: date | None = Field(default=None, description="Early termination: the last working day. Without it the whole order is cancelled")
+
+
+class HandoverOut(BaseModel):
+    model_config = CAMEL
+
+    kind: str  # SELECTED, CHANGED, CANCELLED
+    event_type: str
+    sequence: int
+    event_id: str
+    idempotency_key: str
+    created_at: datetime
+    changed_by: str
+    reason: str | None
+    previous_end_date: date | None
+    new_end_date: date | None
+    additional_person_days: float | None
+    last_day: date | None
+    delivery: dict[str, str]

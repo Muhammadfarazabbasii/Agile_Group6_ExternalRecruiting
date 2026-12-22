@@ -4,8 +4,12 @@ POST /api/requests/{id}/award        Contract Manager (a person, not an API key)
 GET  /api/requests/{id}/award-preview staff: what would happen (confirmation screen)
 GET  /api/orders, /api/orders/{id}   staff and read-only keys
 GET  /api/orders/overview            staff: dashboard data (awaiting award, awaiting selection, orders, budget)
+POST /api/orders/{id}/extend         Contract Manager: new end date (US-11) -> ExternalExpertChanged
+POST /api/orders/{id}/cancel         Contract Manager: cancel or terminate early (US-11) -> ExternalExpertCancelled
+GET  /api/orders/{id}/handover       staff: the hand-over events of the order and how they were delivered
 
 Group 7 gets OfferAwarded (one) and OfferRejected (one per other offer), Group 5 gets OfferAwarded (agreed rate and budget).
+Groups 2, 3, 4 and 5 get ExternalExpertSelected (US-11): expert, role, level, dates, team only.
 Events are stored in the outbox and can be read with GET /api/events, optional webhooks GROUP7_EVENT_URL and GROUP5_EVENT_URL.
 """
 from datetime import datetime, timezone
@@ -20,8 +24,9 @@ from ..audit import log
 from ..auth import READER, User, require_awarder, require_staff
 from ..database import get_db
 from ..events import publish
-from ..models import ExternalRequest, OfferDecision, OfferExpert, OfferSelection, RequestDispatch, SupplierOffer, SupplierOrder, new_id
-from ..schemas_orders import (AwardIn, AwardOut, AwardPreview, DecisionOut, Overview, OverviewItem, OrderExpert, OrderOut)
+from ..handover import EVENT_TYPE, hand_over
+from ..models import EventOutbox, ExternalRequest, OfferDecision, OrderHandover, OfferExpert, OfferSelection, RequestDispatch, SupplierOffer, SupplierOrder, new_id
+from ..schemas_orders import (CancelIn, ExtendIn, HandoverOut, AwardIn, AwardOut, AwardPreview, DecisionOut, Overview, OverviewItem, OrderExpert, OrderOut)
 from .offers import error, offer_out
 
 router = APIRouter(prefix="/api", tags=["Award and order (US-10)"])
@@ -140,6 +145,7 @@ def award(request_id: str, body: AwardIn | None = None, user: User = Depends(req
         "volumePersonDays": order.volume_person_days, "budget": order.budget,
         "contractId": order.contract_reference, "contractVersionNumber": order.contract_version_number,
         "awardedAt": order.created_at.isoformat()})
+    hand_over(db, order, item, "SELECTED", user.name)  # US-11: Groups 2, 3, 4, 5 get the expert (no rate, no other data)
     for o in others:
         publish(db, "OfferRejected", item.id, ["group7"], {
             "offerId": o.id, "externalOfferId": o.external_id, "supplierId": o.supplier_id, "expertId": o.expert_id,
@@ -176,7 +182,8 @@ def overview(user: User = Depends(require_staff), db: Session = Depends(get_db))
     orders = list(db.scalars(select(SupplierOrder).order_by(SupplierOrder.created_at.desc())))
     totals: dict[str, float] = {}
     for o in orders:
-        totals[o.currency] = round(totals.get(o.currency, 0) + o.budget, 2)
+        if o.status != "CANCELLED":  # a cancelled order is no budget any more
+            totals[o.currency] = round(totals.get(o.currency, 0) + o.budget, 2)
     return Overview(awaiting_award=awaiting_award, awaiting_selection=awaiting_selection,
                     orders=[order_out(o, user) for o in orders[:20]], order_count=len(orders), total_budget=totals)
 
@@ -199,3 +206,80 @@ def get_order(order_id: str, user: User = Depends(require_staff), db: Session = 
     if o is None:
         raise error(404, "ORDER_NOT_FOUND", "Order not found")
     return order_out(o, user)
+
+
+def _order_and_request(db: Session, order_id: str):
+    order = db.get(SupplierOrder, order_id)
+    if order is None:
+        raise error(404, "ORDER_NOT_FOUND", "Order not found")
+    return order, db.get(ExternalRequest, order.request_id)
+
+
+@router.post("/orders/{order_id}/extend", response_model=OrderOut, response_model_by_alias=True,
+             responses={409: {"description": "ORDER_CANCELLED or INVALID_END_DATE"}})
+def extend_order(order_id: str, body: ExtendIn, user: User = Depends(require_awarder), db: Session = Depends(get_db)):
+    """US-11: extend the order to a later end date (optional: additional person-days, the budget is calculated again).
+    Event ExternalExpertChanged to Groups 2, 3, 4, 5. Sending the same new end date again changes nothing and sends nothing."""
+    order, item = _order_and_request(db, order_id)
+    if order.status == "CANCELLED":
+        raise error(409, "ORDER_CANCELLED", "A cancelled order cannot be extended")
+    if body.new_end_date == order.end_date and db.scalar(select(OrderHandover.id).where(
+            OrderHandover.order_id == order.id, OrderHandover.kind == "CHANGED", OrderHandover.new_end_date == body.new_end_date)):
+        return order_out(order, user)  # the same extension again (double click, retry)
+    if body.new_end_date <= order.end_date:
+        raise error(409, "INVALID_END_DATE", f"The new end date must be later than the current end date {order.end_date.isoformat()}")
+    previous = order.end_date
+    order.end_date = body.new_end_date
+    extra = (body.additional_person_days or 0)
+    if extra:
+        order.volume_person_days = round(order.volume_person_days + extra, 2)
+        order.budget = calc_budget(order.daily_rate, order.volume_person_days)
+    reason = (body.reason or "").strip() or None
+    hand_over(db, order, item, "CHANGED", user.name, extra={"changeType": "EXTENSION", "previousEndDate": previous.isoformat()},
+              reason=reason, previous_end_date=previous, new_end_date=body.new_end_date, additional_person_days=body.additional_person_days)
+    log(db, user, "order", order.id, "EXTEND", f"End date {previous.isoformat()} -> {body.new_end_date.isoformat()}"
+        + (f", +{extra} person-days, budget {order.budget} {order.currency}" if extra else "") + (f". {reason}" if reason else ""))
+    db.commit()
+    db.refresh(order)
+    return order_out(order, user)
+
+
+@router.post("/orders/{order_id}/cancel", response_model=OrderOut, response_model_by_alias=True,
+             responses={422: {"description": "REASON_REQUIRED or INVALID_LAST_DAY"}})
+def cancel_order(order_id: str, body: CancelIn, user: User = Depends(require_awarder), db: Session = Depends(get_db)):
+    """US-11: cancel the order (before the start) or end it early (`lastDay`). Status CANCELLED, event ExternalExpertCancelled
+    to Groups 2, 3, 4, 5. The reason is mandatory. Cancelling twice changes nothing and sends nothing."""
+    order, item = _order_and_request(db, order_id)
+    if order.status == "CANCELLED":
+        return order_out(order, user)
+    reason = (body.reason or "").strip()
+    if len(reason) < 10:
+        raise error(422, "REASON_REQUIRED", "Please give a reason for the cancellation (at least 10 characters)")
+    if body.last_day is not None and not (order.start_date <= body.last_day <= order.end_date):
+        raise error(422, "INVALID_LAST_DAY", "The last day must be between the start date and the end date of the order")
+    previous = order.end_date
+    order.status = "CANCELLED"
+    if body.last_day is not None:
+        order.end_date = body.last_day
+    hand_over(db, order, item, "CANCELLED", user.name, extra={"cancelledAt": datetime.now(timezone.utc).isoformat(),
+              "lastDay": body.last_day.isoformat() if body.last_day else None}, reason=reason,
+              previous_end_date=previous, new_end_date=order.end_date, last_day=body.last_day)
+    log(db, user, "order", order.id, "CANCEL", (f"Terminated early, last day {body.last_day.isoformat()}. " if body.last_day else "Cancelled. ") + reason)
+    db.commit()
+    db.refresh(order)
+    return order_out(order, user)
+
+
+@router.get("/orders/{order_id}/handover", response_model=list[HandoverOut], response_model_by_alias=True)
+def order_handover(order_id: str, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    """The hand-over events of one order and how they were delivered (webhook) to Groups 2, 3, 4 and 5."""
+    order, _ = _order_and_request(db, order_id)
+    out = []
+    for h in db.scalars(select(OrderHandover).where(OrderHandover.order_id == order.id).order_by(OrderHandover.id)):
+        event = db.scalar(select(EventOutbox).where(EventOutbox.event_id == h.event_id))
+        out.append(HandoverOut(kind=h.kind, event_type=EVENT_TYPE[h.kind], sequence=h.sequence, event_id=h.event_id,
+                               idempotency_key=h.idempotency_key, created_at=h.created_at, changed_by=h.changed_by, reason=h.reason,
+                               previous_end_date=h.previous_end_date, new_end_date=h.new_end_date,
+                               additional_person_days=h.additional_person_days, last_day=h.last_day,
+                               delivery=dict(event.delivery) if event else {}))
+    return out

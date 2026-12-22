@@ -5317,7 +5317,7 @@
           "Approve and send (US-07)"
         ],
         "summary": "List Events",
-        "description": "The events we published (RequestStatusChanged, RequestSent, RequestSentKpi). For receivers that poll instead of\ngetting a webhook call. `delivery` says whether a webhook call was made.",
+        "description": "The events we published. For receivers that poll instead of getting a webhook. `delivery` says whether a webhook call\nwas made. A key with the role EVENT_READER (Groups 2, 3, 4) sees only the events that were sent to its own group.",
         "operationId": "list_events_api_events_get",
         "parameters": [
           {
@@ -5359,6 +5359,117 @@
               "default": 100,
               "title": "Limit"
             }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/redeliver": {
+      "post": {
+        "tags": [
+          "Approve and send (US-07)"
+        ],
+        "summary": "Redeliver Event",
+        "description": "A webhook call failed (`delivery` says `failed: ...`): send the same event again. The payload and the header\nIdempotency-Key are the same as the first time, so a receiver that already has the event can ignore it.",
+        "operationId": "redeliver_event_api_events__event_id__redeliver_post",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "receiver",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this group, for example group2",
+              "title": "Receiver"
+            },
+            "description": "Only this group, for example group2"
           },
           {
             "name": "x-user-role",
@@ -5776,7 +5887,7 @@
           "Offers and price check (US-08)"
         ],
         "summary": "Select Offer",
-        "description": "US-09: the Hiring Manager selects an offer. Only a COMPLIANT offer can be selected and a reason is mandatory.\nThe offer then has the status SELECTED. One offer per request. Selecting the same offer again changes nothing.",
+        "description": "US-09: the Hiring Manager selects an offer. Only a COMPLIANT offer can be selected and a reason is mandatory.\nThe offer then has the status SELECTED. No event is sent now: the hand-over (ExternalExpertSelected) starts when the order is created (US-11). One offer per request. Selecting the same offer again changes nothing.",
         "operationId": "select_offer_api_offers__offer_id__select_post",
         "parameters": [
           {
@@ -6382,6 +6493,311 @@
         }
       }
     },
+    "/api/orders/{order_id}/extend": {
+      "post": {
+        "tags": [
+          "Award and order (US-10)"
+        ],
+        "summary": "Extend Order",
+        "description": "US-11: extend the order to a later end date (optional: additional person-days, the budget is calculated again).\nEvent ExternalExpertChanged to Groups 2, 3, 4, 5. Sending the same new end date again changes nothing and sends nothing.",
+        "operationId": "extend_order_api_orders__order_id__extend_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_CANCELLED or INVALID_END_DATE"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{order_id}/cancel": {
+      "post": {
+        "tags": [
+          "Award and order (US-10)"
+        ],
+        "summary": "Cancel Order",
+        "description": "US-11: cancel the order (before the start) or end it early (`lastDay`). Status CANCELLED, event ExternalExpertCancelled\nto Groups 2, 3, 4, 5. The reason is mandatory. Cancelling twice changes nothing and sends nothing.",
+        "operationId": "cancel_order_api_orders__order_id__cancel_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "REASON_REQUIRED or INVALID_LAST_DAY"
+          }
+        }
+      }
+    },
+    "/api/orders/{order_id}/handover": {
+      "get": {
+        "tags": [
+          "Award and order (US-10)"
+        ],
+        "summary": "Order Handover",
+        "description": "The hand-over events of one order and how they were delivered (webhook) to Groups 2, 3, 4 and 5.",
+        "operationId": "order_handover_api_orders__order_id__handover_get",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HandoverOut"
+                  },
+                  "title": "Response Order Handover Api Orders  Order Id  Handover Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -6615,6 +7031,38 @@
           "order"
         ],
         "title": "AwardPreview"
+      },
+      "CancelIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Mandatory, at least 10 characters"
+          },
+          "lastDay": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastday",
+            "description": "Early termination: the last working day. Without it the whole order is cancelled"
+          }
+        },
+        "type": "object",
+        "title": "CancelIn"
       },
       "CatalogueCategory": {
         "properties": {
@@ -7261,6 +7709,46 @@
         ],
         "title": "ExpertOut"
       },
+      "ExtendIn": {
+        "properties": {
+          "newEndDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Newenddate"
+          },
+          "additionalPersonDays": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Additionalpersondays",
+            "description": "Optional: person-days of the extension. The budget is calculated again"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "newEndDate"
+        ],
+        "title": "ExtendIn"
+      },
       "Group7ContractOut": {
         "properties": {
           "reference": {
@@ -7420,6 +7908,121 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HandoverOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "eventType": {
+            "type": "string",
+            "title": "Eventtype"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "eventId": {
+            "type": "string",
+            "title": "Eventid"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "title": "Idempotencykey"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "changedBy": {
+            "type": "string",
+            "title": "Changedby"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "previousEndDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previousenddate"
+          },
+          "newEndDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newenddate"
+          },
+          "additionalPersonDays": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Additionalpersondays"
+          },
+          "lastDay": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastday"
+          },
+          "delivery": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Delivery"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "eventType",
+          "sequence",
+          "eventId",
+          "idempotencyKey",
+          "createdAt",
+          "changedBy",
+          "reason",
+          "previousEndDate",
+          "newEndDate",
+          "additionalPersonDays",
+          "lastDay",
+          "delivery"
+        ],
+        "title": "HandoverOut"
       },
       "ImportContractResult": {
         "properties": {

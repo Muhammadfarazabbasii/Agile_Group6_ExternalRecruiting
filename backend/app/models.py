@@ -368,6 +368,29 @@ class SupplierOrder(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class OrderHandover(Base):
+    """US-11: every hand-over event of an order (SELECTED after the order is created, CHANGED after an extension, CANCELLED after
+    a cancellation or termination). The unique keys are the guarantee that the same expert is never sent twice for the same
+    order: SELECTED and CANCELLED exist once per order, CHANGED has a counting `sequence`. A new table, no change of old tables."""
+
+    __tablename__ = "order_handover"
+    __table_args__ = (UniqueConstraint("order_id", "kind", "sequence"), UniqueConstraint("idempotency_key"))
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("supplier_order.id"))
+    kind: Mapped[str] = mapped_column(String(10))  # SELECTED, CHANGED, CANCELLED
+    sequence: Mapped[int] = mapped_column(Integer, default=1)
+    idempotency_key: Mapped[str] = mapped_column(String(120))  # order id : kind : sequence, also sent with the event
+    event_id: Mapped[str] = mapped_column(String(36))
+    changed_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    previous_end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    new_end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    additional_person_days: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False), nullable=True)
+    last_day: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
 class EventOutbox(Base):
     """US-07: events we publish (RequestStatusChanged, RequestSent, RequestSentKpi). Every event is stored here first, so
     nothing is lost; other groups can read them with GET /api/events. If a webhook address is set for the receiver, we also

@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..audit import log
-from ..auth import VIEWER, User, current_user, require_hiring_manager, require_staff
+from ..auth import EVENT_READER, VIEWER, User, current_user, require_hiring_manager, require_staff
 from ..contract_rules import current_contract, not_selectable_reason
 from ..database import get_db
 from ..models import ExternalRequest, Role, Supplier
@@ -64,7 +64,7 @@ def request_out(item: ExternalRequest) -> RequestOut:
 
 def for_user(out: RequestOut, user: User) -> RequestOut:
     """A guest (another group) sees the request and its status, but not which suppliers got it and at which rate."""
-    if user.role == VIEWER:
+    if user.role in (VIEWER, EVENT_READER):
         out.dispatches = []
     return out
 

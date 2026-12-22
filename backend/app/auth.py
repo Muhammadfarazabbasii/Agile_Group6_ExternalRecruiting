@@ -105,7 +105,8 @@ def check_login(username: str, password: str) -> User | None:
 
 READER = "READER"  # only for API keys: reads everything (also suppliers, rates, audit trail, events), changes nothing
 OFFER_INTAKE = "OFFER_INTAKE"  # only for API keys: Group 7 sends offers (US-08), reads nothing else
-API_KEY_ROLES = {HIRING_MANAGER, READER, OFFER_INTAKE}
+EVENT_READER = "EVENT_READER"  # only for API keys (Groups 2, 3, 4): reads only the events sent to its own group (US-11)
+API_KEY_ROLES = {HIRING_MANAGER, READER, OFFER_INTAKE, EVENT_READER}
 
 
 def api_key_owner(candidate: str) -> User | None:
@@ -166,6 +167,14 @@ def require_audit_reader(user: User = Depends(current_user)) -> User:
 
 def require_staff(user: User = Depends(current_user)) -> User:
     """Guests (the other groups) must not see suppliers, contracts, maximum daily rates or the events with them."""
+    if user.role in (VIEWER, OFFER_INTAKE, EVENT_READER):
+        raise HTTPException(status_code=403, detail="Not available for guests")
+    return user
+
+
+def require_event_access(user: User = Depends(current_user)) -> User:
+    """GET /api/events: staff, read-only keys and the keys with the role EVENT_READER (Groups 2, 3, 4). An EVENT_READER sees only
+    the events that were sent to its own group, nothing else in the API."""
     if user.role in (VIEWER, OFFER_INTAKE):
         raise HTTPException(status_code=403, detail="Not available for guests")
     return user
@@ -199,4 +208,11 @@ def require_awarder(user: User = Depends(current_user)) -> User:
     logged in, never an API key of another group."""
     if user.role != CONTRACT_MANAGER or user.api_key:
         raise HTTPException(status_code=403, detail="Only a Contract Manager can award an offer")
+    return user
+
+
+def require_redeliver(user: User = Depends(current_user)) -> User:
+    """US-11: send an event again after a failed webhook call. A Sourcing Manager or a Contract Manager (a person, no API key)."""
+    if user.role not in (SOURCING_MANAGER, CONTRACT_MANAGER) or user.api_key:
+        raise HTTPException(status_code=403, detail="Only a Sourcing Manager or a Contract Manager can send an event again")
     return user

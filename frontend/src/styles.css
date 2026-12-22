@@ -387,3 +387,7 @@ ul.plain li { padding: 4px 0; border-bottom: 1px solid var(--border); }
 .order-grid dd { margin: 0; }
 .award textarea { width: 100%; display: block; margin: 4px 0 10px; }
 .award label.checkbox { display: block; margin: 6px 0 10px; }
+
+/* US-11 hand-over */
+.handover { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.handover input[type=date], .handover input[type=number], .handover input[type=text] { display: block; margin: 4px 0 10px; max-width: 420px; width: 100%; }
