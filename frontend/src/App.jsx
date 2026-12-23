@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, loadToken, setToken, setUser } from "./api.js";
 import Catalogue from "./pages/Catalogue.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
+import Billing from "./pages/Billing.jsx";
 import Requests from "./pages/Requests.jsx";
 import Suppliers from "./pages/Suppliers.jsx";
 import LoginPage from "./LoginPage.jsx";
@@ -21,6 +22,7 @@ const TABS = [
   { key: "catalogue", label: "Role Catalogue", Page: Catalogue },
   { key: "suppliers", label: "Suppliers & Contracts", Page: Suppliers, guest: false },
   { key: "requests", label: "Expert Requests", Page: Requests },
+  { key: "billing", label: "Timesheets & Invoices", Page: Billing, guest: false },
 ];
 
 function tabFromHash() {

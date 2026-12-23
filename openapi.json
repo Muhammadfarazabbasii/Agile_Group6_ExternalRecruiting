@@ -6798,6 +6798,736 @@
         }
       }
     },
+    "/api/timesheets": {
+      "post": {
+        "tags": [
+          "Timesheets and invoices (US-12)"
+        ],
+        "summary": "Receive Timesheet",
+        "operationId": "receive_timesheet_api_timesheets_post",
+        "parameters": [
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimesheetIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "This timesheet ID was received before: nothing changes"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Timesheets and invoices (US-12)"
+        ],
+        "summary": "List Timesheets",
+        "operationId": "list_timesheets_api_timesheets_get",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Orderid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(SUBMITTED|APPROVED|REJECTED)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimesheetOut"
+                  },
+                  "title": "Response List Timesheets Api Timesheets Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/timesheets/{timesheet_id}/approve": {
+      "post": {
+        "tags": [
+          "Timesheets and invoices (US-12)"
+        ],
+        "summary": "Approve Timesheet",
+        "description": "Approve a timesheet (comment optional). TimesheetApproved goes to Group 7 and Group 5. Approving twice changes nothing.",
+        "operationId": "approve_timesheet_api_timesheets__timesheet_id__approve_post",
+        "parameters": [
+          {
+            "name": "timesheet_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Timesheet Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_DECIDED (it was rejected)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/timesheets/{timesheet_id}/reject": {
+      "post": {
+        "tags": [
+          "Timesheets and invoices (US-12)"
+        ],
+        "summary": "Reject Timesheet",
+        "description": "Reject a timesheet. The comment is mandatory (at least 10 characters). TimesheetRejected goes to Group 7.",
+        "operationId": "reject_timesheet_api_timesheets__timesheet_id__reject_post",
+        "parameters": [
+          {
+            "name": "timesheet_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Timesheet Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "COMMENT_REQUIRED"
+          },
+          "409": {
+            "description": "ALREADY_DECIDED (it was approved)"
+          }
+        }
+      }
+    },
+    "/api/invoices": {
+      "post": {
+        "tags": [
+          "Timesheets and invoices (US-12)"
+        ],
+        "summary": "Receive Invoice",
+        "operationId": "receive_invoice_api_invoices_post",
+        "parameters": [
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "This invoice ID was received before: nothing changes"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Timesheets and invoices (US-12)"
+        ],
+        "summary": "List Invoices",
+        "operationId": "list_invoices_api_invoices_get",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Orderid"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceOut"
+                  },
+                  "title": "Response List Invoices Api Invoices Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{order_id}/billing": {
+      "get": {
+        "tags": [
+          "Timesheets and invoices (US-12)"
+        ],
+        "summary": "Order Billing",
+        "description": "Everything for the screen: the order, the budget use (warning from 80 %), the timesheets and the invoices with their check.",
+        "operationId": "order_billing_api_orders__order_id__billing_get",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "HIRING_MANAGER",
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -7031,6 +7761,115 @@
           "order"
         ],
         "title": "AwardPreview"
+      },
+      "BillingOut": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderOut"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/BudgetOut"
+          },
+          "timesheets": {
+            "items": {
+              "$ref": "#/components/schemas/TimesheetOut"
+            },
+            "type": "array",
+            "title": "Timesheets"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceOut"
+            },
+            "type": "array",
+            "title": "Invoices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "budget",
+          "timesheets",
+          "invoices"
+        ],
+        "title": "BillingOut"
+      },
+      "BudgetOut": {
+        "properties": {
+          "budget": {
+            "type": "number",
+            "title": "Budget"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "approvedDays": {
+            "type": "number",
+            "title": "Approveddays"
+          },
+          "approvedAmount": {
+            "type": "number",
+            "title": "Approvedamount"
+          },
+          "usePercent": {
+            "type": "number",
+            "title": "Usepercent"
+          },
+          "invoicedAmount": {
+            "type": "number",
+            "title": "Invoicedamount"
+          },
+          "invoicedPercent": {
+            "type": "number",
+            "title": "Invoicedpercent"
+          },
+          "pendingDays": {
+            "type": "number",
+            "title": "Pendingdays"
+          },
+          "remaining": {
+            "type": "number",
+            "title": "Remaining"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          },
+          "warningText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warningtext"
+          }
+        },
+        "type": "object",
+        "required": [
+          "budget",
+          "currency",
+          "approvedDays",
+          "approvedAmount",
+          "usePercent",
+          "invoicedAmount",
+          "invoicedPercent",
+          "pendingDays",
+          "remaining",
+          "warning",
+          "warningText"
+        ],
+        "title": "BudgetOut"
       },
       "CancelIn": {
         "properties": {
@@ -7444,6 +8283,25 @@
         "type": "object",
         "title": "ContractUpdate",
         "description": "All fields optional. title: send an empty text to remove it."
+      },
+      "DecisionIn": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment",
+            "description": "Mandatory for a rejection (at least 10 characters)"
+          }
+        },
+        "type": "object",
+        "title": "DecisionIn"
       },
       "DecisionOut": {
         "properties": {
@@ -8118,6 +8976,306 @@
         ],
         "title": "ImportSupplierResult"
       },
+      "InvoiceCheckOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "approvedDays": {
+            "type": "number",
+            "title": "Approveddays"
+          },
+          "approvedTravelDays": {
+            "type": "number",
+            "title": "Approvedtraveldays"
+          },
+          "expectedDaily": {
+            "type": "number",
+            "title": "Expecteddaily"
+          },
+          "expectedTravel": {
+            "type": "number",
+            "title": "Expectedtravel"
+          },
+          "expectedTotal": {
+            "type": "number",
+            "title": "Expectedtotal"
+          },
+          "difference": {
+            "type": "number",
+            "title": "Difference"
+          },
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Codes"
+          },
+          "messages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "approvedDays",
+          "approvedTravelDays",
+          "expectedDaily",
+          "expectedTravel",
+          "expectedTotal",
+          "difference",
+          "codes",
+          "messages"
+        ],
+        "title": "InvoiceCheckOut"
+      },
+      "InvoiceIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Id",
+            "description": "Invoice ID of Group 7. Sending it again changes nothing."
+          },
+          "orderId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orderid"
+          },
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "supplierId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplierid"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Invoicenumber"
+          },
+          "invoiceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Invoicedate"
+          },
+          "periodStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodstart"
+          },
+          "periodEnd": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodend"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMaximum": 100000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount",
+            "description": "Total net amount"
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "title": "Currency"
+          },
+          "travelAmount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travelamount",
+            "description": "Part of the amount for travel, if known"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days",
+            "description": "Invoiced days, if known"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "invoiceNumber",
+          "invoiceDate",
+          "amount",
+          "currency"
+        ],
+        "title": "InvoiceIn"
+      },
+      "InvoiceOut": {
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "title": "Invoiceid"
+          },
+          "externalInvoiceId": {
+            "type": "string",
+            "title": "Externalinvoiceid"
+          },
+          "orderId": {
+            "type": "string",
+            "title": "Orderid"
+          },
+          "supplierId": {
+            "type": "string",
+            "title": "Supplierid"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "title": "Invoicenumber"
+          },
+          "invoiceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Invoicedate"
+          },
+          "periodStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodstart"
+          },
+          "periodEnd": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodend"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "travelAmount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travelamount"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Receivedat"
+          },
+          "check": {
+            "$ref": "#/components/schemas/InvoiceCheckOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoiceId",
+          "externalInvoiceId",
+          "orderId",
+          "supplierId",
+          "invoiceNumber",
+          "invoiceDate",
+          "periodStart",
+          "periodEnd",
+          "amount",
+          "travelAmount",
+          "currency",
+          "days",
+          "receivedAt",
+          "check"
+        ],
+        "title": "InvoiceOut"
+      },
       "LoginIn": {
         "properties": {
           "username": {
@@ -8775,6 +9933,21 @@
             },
             "type": "object",
             "title": "Totalbudget"
+          },
+          "timesheetsPending": {
+            "type": "integer",
+            "title": "Timesheetspending",
+            "default": 0
+          },
+          "invoiceDifferences": {
+            "type": "integer",
+            "title": "Invoicedifferences",
+            "default": 0
+          },
+          "budgetWarnings": {
+            "type": "integer",
+            "title": "Budgetwarnings",
+            "default": 0
           }
         },
         "type": "object",
@@ -10013,6 +11186,254 @@
           "currency"
         ],
         "title": "SupplierRateOut"
+      },
+      "TimesheetIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Id",
+            "description": "Timesheet ID of Group 7. Sending it again changes nothing."
+          },
+          "orderId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orderid",
+            "description": "Our orderId (from the OfferAwarded event). Or requestId"
+          },
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "supplierId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplierid"
+          },
+          "expertId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expertid"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Periodstart"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Periodend"
+          },
+          "days": {
+            "type": "number",
+            "maximum": 366.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Days",
+            "description": "Worked days in the period"
+          },
+          "travelDays": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 366.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traveldays",
+            "description": "Days with a travel surcharge. Default: all days if the request is onsite, else 0"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "If sent it must be `submitted`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "periodStart",
+          "periodEnd",
+          "days"
+        ],
+        "title": "TimesheetIn"
+      },
+      "TimesheetOut": {
+        "properties": {
+          "timesheetId": {
+            "type": "string",
+            "title": "Timesheetid"
+          },
+          "externalTimesheetId": {
+            "type": "string",
+            "title": "Externaltimesheetid"
+          },
+          "orderId": {
+            "type": "string",
+            "title": "Orderid"
+          },
+          "supplierId": {
+            "type": "string",
+            "title": "Supplierid"
+          },
+          "expertId": {
+            "type": "string",
+            "title": "Expertid"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Periodstart"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Periodend"
+          },
+          "days": {
+            "type": "number",
+            "title": "Days"
+          },
+          "travelDays": {
+            "type": "number",
+            "title": "Traveldays"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "decisionComment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decisioncomment"
+          },
+          "decidedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedby"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Receivedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timesheetId",
+          "externalTimesheetId",
+          "orderId",
+          "supplierId",
+          "expertId",
+          "periodStart",
+          "periodEnd",
+          "days",
+          "travelDays",
+          "amount",
+          "currency",
+          "note",
+          "status",
+          "decisionComment",
+          "decidedBy",
+          "decidedAt",
+          "receivedAt"
+        ],
+        "title": "TimesheetOut"
       },
       "TravelCapIn": {
         "properties": {

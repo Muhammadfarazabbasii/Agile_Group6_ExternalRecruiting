@@ -490,3 +490,24 @@ Full spec for Groups 2, 3, 4, 5: `EVENTS_HANDOVER.md`.
 **Rules:** extension needs a later end date (`409 INVALID_END_DATE`), a cancelled order cannot be extended (`409 ORDER_CANCELLED`), cancelling needs a reason of at least 10 characters (`422 REASON_REQUIRED`), `lastDay` between start and end date (`422 INVALID_LAST_DAY`). An extension with `additionalPersonDays` calculates the budget again. A cancelled order is not counted in the budget total, and its request cannot be awarded again.
 
 **Keys:** `EVENT_READER` is a new role for the keys of Groups 2, 3 and 4 (`API_KEYS=group2:<key>:EVENT_READER;...`). The key name must be the group name (`group2`), because the events are filtered by it. The key can read nothing but its own events.
+
+
+## US-12 Approve timesheets and check invoices - version 0.14.0-draft (implemented)
+
+Full spec for Group 7 and Group 5: `EVENTS_BILLING.md`.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| POST | `/api/timesheets` | Group 7 key (`OFFER_INTAKE`) or Sourcing Manager | Timesheet of an order (`id`, `orderId` or `requestId`, `periodStart`, `periodEnd`, `days`, `travelDays`). Same `id` again: 200, nothing changes |
+| GET | `/api/timesheets?orderId=&status=` | staff | List |
+| POST | `/api/timesheets/{id}/approve` `{"comment": "..."}` | Contract Manager (a person) | Approve, event `TimesheetApproved` to Group 7 and Group 5 |
+| POST | `/api/timesheets/{id}/reject` `{"comment": "..."}` | Contract Manager (a person) | Reject, comment of at least 10 characters (`422 COMMENT_REQUIRED`), event `TimesheetRejected` to Group 7 |
+| POST | `/api/invoices` | Group 7 key or Sourcing Manager | Invoice (`id`, `orderId`, `invoiceNumber`, `invoiceDate`, `amount` = total net, `travelAmount`, `currency`, `days`, optional period). Answer has the `check` |
+| GET | `/api/invoices?orderId=` | staff | Invoices with the current check |
+| GET | `/api/orders/{id}/billing` | staff, `READER` keys | Order, budget use, timesheets, invoices |
+
+**Invoice check:** expected = approved days x daily rate of the order + approved travel days x travel surcharge (at most the cap of the offer). With a period only the timesheets inside it count. Result `MATCH` or `DIFFERENCE` (difference of more than 0.01) with reason codes `AMOUNT_ABOVE_EXPECTED`, `AMOUNT_BELOW_EXPECTED`, `TRAVEL_ABOVE_ALLOWED`, `DAYS_MISMATCH`, `CURRENCY_MISMATCH`, `NO_APPROVED_TIMESHEETS`. The check is calculated again on every read, so a later approval changes it. The event `InvoiceChecked` is sent once at intake.
+
+**Budget use:** approved days x order rate against the order budget (travel not included). Warning `WARNING_80` from 80 %, `EXCEEDED` above 100 %. Invoiced amount without the travel part counts too (worst value wins). Event `OrderBudgetWarning` to Group 5 once per level.
+
+**Rules:** the period must lie inside the order (`422 PERIOD_OUTSIDE_ORDER`), may not overlap a timesheet that is not rejected (`409 PERIOD_OVERLAP`), travel days at most days. A rejected timesheet is not changed: Group 7 sends a corrected one with a new ID.

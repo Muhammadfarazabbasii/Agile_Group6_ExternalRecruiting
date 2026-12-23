@@ -25,7 +25,8 @@ from ..auth import READER, User, require_awarder, require_staff
 from ..database import get_db
 from ..events import publish
 from ..handover import EVENT_TYPE, hand_over
-from ..models import EventOutbox, ExternalRequest, OfferDecision, OrderHandover, OfferExpert, OfferSelection, RequestDispatch, SupplierOffer, SupplierOrder, new_id
+from ..billing_service import invoice_check_for, order_budget_use
+from ..models import EventOutbox, OrderInvoice, OrderTimesheet, ExternalRequest, OfferDecision, OrderHandover, OfferExpert, OfferSelection, RequestDispatch, SupplierOffer, SupplierOrder, new_id
 from ..schemas_orders import (CancelIn, ExtendIn, HandoverOut, AwardIn, AwardOut, AwardPreview, DecisionOut, Overview, OverviewItem, OrderExpert, OrderOut)
 from .offers import error, offer_out
 
@@ -184,8 +185,15 @@ def overview(user: User = Depends(require_staff), db: Session = Depends(get_db))
     for o in orders:
         if o.status != "CANCELLED":  # a cancelled order is no budget any more
             totals[o.currency] = round(totals.get(o.currency, 0) + o.budget, 2)
+    active = [o for o in orders if o.status != "CANCELLED"]
+    pending = db.scalar(select(func.count()).select_from(OrderTimesheet).where(OrderTimesheet.status == "SUBMITTED")) or 0
+    orders_by_id = {o.id: o for o in orders}
+    differences = sum(1 for i in db.scalars(select(OrderInvoice)) if i.order_id in orders_by_id
+                      and invoice_check_for(db, orders_by_id[i.order_id], i).status == "DIFFERENCE")
+    warnings = sum(1 for o in active if order_budget_use(db, o).warning)
     return Overview(awaiting_award=awaiting_award, awaiting_selection=awaiting_selection,
-                    orders=[order_out(o, user) for o in orders[:20]], order_count=len(orders), total_budget=totals)
+                    orders=[order_out(o, user) for o in orders[:20]], order_count=len(orders), total_budget=totals,
+                    timesheets_pending=pending, invoice_differences=differences, budget_warnings=warnings)
 
 
 @router.get("/orders", response_model=list[OrderOut], response_model_by_alias=True)

@@ -107,6 +107,12 @@ export const api = {
   extendOrder: (orderId, body) => post(`/api/orders/${orderId}/extend`, body),
   cancelOrder: (orderId, body) => post(`/api/orders/${orderId}/cancel`, body),
   handover: (orderId) => request(`/api/orders/${orderId}/handover`),
+  // US-12 timesheets, invoices, budget use
+  billing: (orderId) => request(`/api/orders/${orderId}/billing`),
+  approveTimesheet: (id, comment) => post(`/api/timesheets/${id}/approve`, comment ? { comment } : {}),
+  rejectTimesheet: (id, comment) => post(`/api/timesheets/${id}/reject`, { comment }),
+  recordTimesheet: (body) => post("/api/timesheets", body),
+  recordInvoice: (body) => post("/api/invoices", body),
   // US-09 select an offer (the reason is mandatory)
   selectOffer: (offerId, reason) => post(`/api/offers/${offerId}/select`, { reason }),
   recordOffer: (body) => post("/api/offers", body),

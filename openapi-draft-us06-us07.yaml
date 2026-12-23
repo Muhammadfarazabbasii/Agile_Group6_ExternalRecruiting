@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Group 6 External Recruiting - Interface DRAFT for US-06 and US-07
-  version: 0.13.0-draft
+  version: 0.14.0-draft
   description: |
     DRAFT for discussion with Groups 1, 3 and 7.
     Status (0.10.0-draft): US-06 (`POST/GET /api/requests`) and US-07 (`approve`, `reject`, `send`, `PATCH` of a DRAFT, `GET /api/requests/{id}/suppliers`,
@@ -503,6 +503,83 @@ paths:
         - { name: orderId, in: path, required: true, schema: { type: string } }
       responses:
         '200': { description: OK }
+  /api/timesheets:
+    post:
+      tags: [Billing]
+      operationId: receiveTimesheet
+      summary: Group 7 sends a timesheet of an order (X-API-Key with role OFFER_INTAKE, or Sourcing Manager)
+      description: Same `id` again returns 200 and changes nothing. Period must lie inside the order and may not overlap a timesheet that is not rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimesheetIn' }
+      responses:
+        '201': { description: Stored, status SUBMITTED }
+        '200': { description: Known ID, nothing changed }
+        '404': { description: ORDER_NOT_FOUND }
+        '409': { description: DUPLICATE_TIMESHEET_ID or PERIOD_OVERLAP }
+        '422': { description: SUPPLIER_MISMATCH, EXPERT_MISMATCH, INVALID_PERIOD, PERIOD_OUTSIDE_ORDER, TOO_MANY_DAYS, TRAVEL_DAYS_TOO_HIGH, TIMESHEET_NOT_SUBMITTED }
+    get:
+      tags: [Billing]
+      operationId: listTimesheets
+      summary: Timesheets (staff). Filter orderId, status
+      responses:
+        '200': { description: OK }
+  /api/timesheets/{timesheetId}/approve:
+    post:
+      tags: [Billing]
+      operationId: approveTimesheet
+      summary: Approve (Contract Manager, a person). Sends TimesheetApproved to Group 7 and Group 5
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { comment: { type: string } } }
+      responses:
+        '200': { description: Approved. Approving again changes nothing and sends nothing }
+        '409': { description: ALREADY_DECIDED (it was rejected) }
+  /api/timesheets/{timesheetId}/reject:
+    post:
+      tags: [Billing]
+      operationId: rejectTimesheet
+      summary: Reject with a comment of at least 10 characters (Contract Manager, a person). Sends TimesheetRejected to Group 7
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [comment], properties: { comment: { type: string, minLength: 10 } } }
+      responses:
+        '200': { description: Rejected. Group 7 sends a corrected timesheet with a new ID }
+        '409': { description: ALREADY_DECIDED (it was approved) }
+        '422': { description: COMMENT_REQUIRED }
+  /api/invoices:
+    post:
+      tags: [Billing]
+      operationId: receiveInvoice
+      summary: Group 7 sends an invoice of an order. The check result is in the answer and sent to Group 5 as InvoiceChecked
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceIn' }
+      responses:
+        '201': { description: Stored with `check` (MATCH or DIFFERENCE) }
+        '200': { description: Known ID, nothing changed }
+    get:
+      tags: [Billing]
+      operationId: listInvoices
+      summary: Invoices with their current check (staff). Filter orderId
+      responses:
+        '200': { description: OK }
+  /api/orders/{orderId}/billing:
+    get:
+      tags: [Billing]
+      operationId: orderBilling
+      summary: Order, budget use, timesheets and invoices with checks (staff and READER keys)
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
   /api/events:
     get:
       tags: [Events]
@@ -737,6 +814,49 @@ webhooks:
       responses:
         '202':
           description: Accepted
+  TimesheetApproved:
+    post:
+      summary: Group 6 to Group 7 and Group 5 - a timesheet was approved (US-12, implemented)
+      description: Fields orderId, orderNumber, externalTimesheetId, supplierId, expertId, periodStart, periodEnd, days, travelDays, approvedAmount, currency, comment, approvedAt and the envelope. No expert name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '202': { description: Accepted }
+  TimesheetRejected:
+    post:
+      summary: Group 6 to Group 7 - a timesheet was rejected with a comment (US-12, implemented)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '202': { description: Accepted }
+  InvoiceChecked:
+    post:
+      summary: Group 6 to Group 5 - an invoice was received and checked (US-12, implemented)
+      description: Fields invoicedAmount, expectedAmount, difference, approvedDays, status (MATCH or DIFFERENCE), reasonCodes, orderId, supplierId, roleId, currency.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '202': { description: Accepted }
+  OrderBudgetWarning:
+    post:
+      summary: Group 6 to Group 5 - 80 % of the order budget is reached, or it is exceeded (US-12, implemented)
+      description: Sent once per level. Fields level (WARNING_80 or EXCEEDED), budget, approvedAmount, usePercent, currency, orderId.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '202': { description: Accepted }
   ExternalExpertSelected:
     post:
       summary: Group 6 to Groups 2, 3, 4 and 5 - the order is created, here is the expert (US-11, implemented)
@@ -796,6 +916,38 @@ components:
         format: uuid
 
   schemas:
+    TimesheetIn:
+      type: object
+      required: [id, periodStart, periodEnd, days]
+      description: Give orderId (from the OfferAwarded event) or requestId.
+      properties:
+        id: { type: string }
+        orderId: { type: string }
+        requestId: { type: string }
+        supplierId: { type: string }
+        expertId: { type: string }
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }
+        days: { type: number, description: Worked days }
+        travelDays: { type: number, description: 'Days with travel. Default: all days if the request is onsite, else 0' }
+        note: { type: string }
+        status: { type: string, enum: [submitted] }
+    InvoiceIn:
+      type: object
+      required: [id, invoiceNumber, invoiceDate, amount]
+      properties:
+        id: { type: string }
+        orderId: { type: string }
+        requestId: { type: string }
+        supplierId: { type: string }
+        invoiceNumber: { type: string }
+        invoiceDate: { type: string, format: date }
+        periodStart: { type: string, format: date, description: Both period fields or none }
+        periodEnd: { type: string, format: date }
+        amount: { description: 'Total net amount incl. travel, number or {amount, currency}' }
+        travelAmount: { description: Travel part of the total, optional }
+        currency: { type: string }
+        days: { type: number }
     SeniorityLevel:
       type: string
       enum: [JUNIOR, SENIOR, EXPERT]

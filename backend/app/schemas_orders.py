@@ -113,6 +113,9 @@ class Overview(BaseModel):
     orders: list[OrderOut]
     order_count: int
     total_budget: dict[str, float]  # per currency
+    timesheets_pending: int = 0  # US-12: submitted timesheets that wait for the Contract Manager
+    invoice_differences: int = 0  # US-12: invoices that differ from the approved days and rates
+    budget_warnings: int = 0  # US-12: orders with 80 % or more of the budget used
 
 
 class ExtendIn(BaseModel):
