@@ -202,9 +202,12 @@ def send_request(
             "id": item.id, "contractId": answer["contract_reference"], "contractVersionId": answer["contract_version_id"],
             "supplierId": answer["supplier_id"], "roleId": item.role_id, "seniority": item.seniority_code,
             "skills": list(item.required_skills or []), "startDate": item.start_date.isoformat(),
-            "endDate": item.end_date.isoformat(), "responseDeadline": item.response_deadline.isoformat(),
+            "endDate": item.end_date.isoformat(),
+            # Group 7 contract 0.3.0: responseDeadline is a date-time (our deadline is a date: the end of that day, UTC),
+            # maxDailyRate is a Money object {amount, currency}
+            "responseDeadline": f"{item.response_deadline.isoformat()}T23:59:59Z",
             "volumePersonDays": item.volume_person_days, "onsite": item.onsite, "departmentId": item.department_id,
-            "maxDailyRate": answer["max_daily_rate"], "currency": answer["currency"], "status": "open",
+            "maxDailyRate": {"amount": answer["max_daily_rate"], "currency": answer["currency"]}, "status": "open",
         }
         try:
             client.send_sourcing_request(payload)
