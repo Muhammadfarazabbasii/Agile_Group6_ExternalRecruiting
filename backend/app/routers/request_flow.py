@@ -14,10 +14,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..audit import log
-from ..auth import User, require_hiring_manager, require_sourcing_manager, require_staff
+from ..auth import EVENT_READER, User, require_event_access, require_hiring_manager, require_redeliver, require_sourcing_manager, require_staff
 from ..contract_rules import current_contract, not_selectable_reason
 from ..database import get_db
-from ..events import publish
+from ..events import deliver, publish
 from ..group7_client import Group7Client, Group7Error, get_group7_client
 from ..models import EventOutbox, ExternalRequest, RequestDispatch, RequestWorkflow, Supplier
 from ..routers.requests import request_out
@@ -244,16 +244,44 @@ def send_request(
     return request_out(item)
 
 
-@router.get("/events", dependencies=[Depends(require_staff)])
+@router.get("/events")
 def list_events(
     after_id: int = Query(default=0, description="Only events with a larger id (oldest first). Store the last id you processed."),
     event_type: str | None = None,
     limit: int = Query(default=100, ge=1, le=500),
+    user: User = Depends(require_event_access),
     db: Session = Depends(get_db),
 ):
-    """The events we published (RequestStatusChanged, RequestSent, RequestSentKpi). For receivers that poll instead of
-    getting a webhook call. `delivery` says whether a webhook call was made."""
-    query = select(EventOutbox).where(EventOutbox.id > after_id).order_by(EventOutbox.id).limit(limit)
+    """The events we published. For receivers that poll instead of getting a webhook. `delivery` says whether a webhook call
+    was made. A key with the role EVENT_READER (Groups 2, 3, 4) sees only the events that were sent to its own group."""
+    query = select(EventOutbox).where(EventOutbox.id > after_id).order_by(EventOutbox.id)
     if event_type:
         query = query.where(EventOutbox.event_type == event_type)
-    return [{"id": e.id, "delivery": e.delivery, **e.payload} for e in db.scalars(query).all()]
+    rows = []
+    for e in db.scalars(query):
+        if user.role == EVENT_READER and user.name not in (e.delivery or {}):
+            continue
+        rows.append({"id": e.id, "delivery": e.delivery, **e.payload})
+        if len(rows) >= limit:
+            break
+    return rows
+
+
+@router.post("/events/{event_id}/redeliver")
+def redeliver_event(event_id: int, receiver: str | None = Query(default=None, description="Only this group, for example group2"),
+                    user: User = Depends(require_redeliver), db: Session = Depends(get_db)):
+    """A webhook call failed (`delivery` says `failed: ...`): send the same event again. The payload and the header
+    Idempotency-Key are the same as the first time, so a receiver that already has the event can ignore it."""
+    row = db.get(EventOutbox, event_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    delivery = dict(row.delivery or {})
+    for name in ([receiver] if receiver else list(delivery)):
+        if name not in delivery:
+            raise HTTPException(status_code=422, detail=f"{name} is not a receiver of this event")
+        if delivery[name].startswith("failed"):
+            delivery[name] = deliver(name, row.payload)
+    row.delivery = delivery
+    log(db, user, "event", str(row.id), "REDELIVER", f"{row.event_type}: {delivery}")
+    db.commit()
+    return {"id": row.id, "eventId": row.event_id, "delivery": row.delivery}

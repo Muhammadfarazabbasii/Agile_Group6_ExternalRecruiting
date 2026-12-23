@@ -183,7 +183,7 @@ def list_offers(
              responses={409: {"description": "OFFER_NOT_COMPLIANT or ALREADY_SELECTED"}, 422: {"description": "REASON_REQUIRED"}})
 def select_offer(offer_id: str, body: SelectIn, user: User = Depends(require_selector), db: Session = Depends(get_db)):
     """US-09: the Hiring Manager selects an offer. Only a COMPLIANT offer can be selected and a reason is mandatory.
-    The offer then has the status SELECTED. One offer per request. Selecting the same offer again changes nothing."""
+    The offer then has the status SELECTED. No event is sent now: the hand-over (ExternalExpertSelected) starts when the order is created (US-11). One offer per request. Selecting the same offer again changes nothing."""
     offer = db.get(SupplierOffer, offer_id)
     if offer is None:
         raise error(404, "OFFER_NOT_FOUND", "Offer not found")
@@ -204,16 +204,6 @@ def select_offer(offer_id: str, body: SelectIn, user: User = Depends(require_sel
     db.add(OfferSelection(offer_id=offer.id, request_id=offer.request_id, selected_by=user.name, selected_at=now, reason=reason))
     db.flush()
     log(db, user, "offer", offer.id, "SELECT", f"Selected for request {offer.request_id} (supplier {offer.supplier_id}, expert {offer.expert_id}): {reason}")
-    dispatch = db.scalar(select(RequestDispatch).where(
-        RequestDispatch.request_id == item.id, RequestDispatch.supplier_id == offer.supplier_id))
-    profile = db.get(OfferExpert, offer.id)
-    publish(db, "ExternalExpertSelected", item.id, ["group2", "group3", "group4", "group5"], {
-        "expertId": offer.expert_id, "expertPseudonymId": profile.pseudonym_id if profile else None, "offerId": offer.id,
-        "externalOfferId": offer.external_id, "sourceReference": item.source_reference, "roleId": item.role_id,
-        "seniorityLevel": item.seniority_code, "team": item.team, "teamId": item.team, "departmentId": item.department_id,
-        "supplierId": offer.supplier_id, "contractId": dispatch.contract_reference if dispatch else None, "fte": item.fte,
-        "onsite": item.onsite, "startDate": item.start_date.isoformat(), "endDate": item.end_date.isoformat(),
-        "selectedAt": now.isoformat()})
     db.commit()
     db.refresh(offer)
     return offer_out(offer, db, user)

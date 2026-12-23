@@ -368,6 +368,76 @@ class SupplierOrder(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class OrderHandover(Base):
+    """US-11: every hand-over event of an order (SELECTED after the order is created, CHANGED after an extension, CANCELLED after
+    a cancellation or termination). The unique keys are the guarantee that the same expert is never sent twice for the same
+    order: SELECTED and CANCELLED exist once per order, CHANGED has a counting `sequence`. A new table, no change of old tables."""
+
+    __tablename__ = "order_handover"
+    __table_args__ = (UniqueConstraint("order_id", "kind", "sequence"), UniqueConstraint("idempotency_key"))
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("supplier_order.id"))
+    kind: Mapped[str] = mapped_column(String(10))  # SELECTED, CHANGED, CANCELLED
+    sequence: Mapped[int] = mapped_column(Integer, default=1)
+    idempotency_key: Mapped[str] = mapped_column(String(120))  # order id : kind : sequence, also sent with the event
+    event_id: Mapped[str] = mapped_column(String(36))
+    changed_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    previous_end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    new_end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    additional_person_days: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False), nullable=True)
+    last_day: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class OrderTimesheet(Base):
+    """US-12: a timesheet of Group 7 for one order (a period and the worked days). The Contract Manager approves or rejects it.
+    `external_id` is the ID of Group 7, unique, so sending it again changes nothing. A new table."""
+
+    __tablename__ = "order_timesheet"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    external_id: Mapped[str] = mapped_column(String(100), unique=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("supplier_order.id"))
+    supplier_id: Mapped[str] = mapped_column(String(36))
+    expert_id: Mapped[str] = mapped_column(String(100))
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    days: Mapped[float] = mapped_column(Numeric(8, 2, asdecimal=False))
+    travel_days: Mapped[float] = mapped_column(Numeric(8, 2, asdecimal=False), default=0)  # days with a travel surcharge
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="SUBMITTED")  # SUBMITTED, APPROVED, REJECTED
+    decision_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decided_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    received_by: Mapped[str] = mapped_column(String(100))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class OrderInvoice(Base):
+    """US-12: an invoice of Group 7 for one order. The check against the approved days and the rates is calculated when it is
+    read (so it follows later approvals), see billing_rules.py. A new table."""
+
+    __tablename__ = "order_invoice"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    external_id: Mapped[str] = mapped_column(String(100), unique=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("supplier_order.id"))
+    supplier_id: Mapped[str] = mapped_column(String(36))
+    invoice_number: Mapped[str] = mapped_column(String(100))
+    invoice_date: Mapped[date] = mapped_column(Date)
+    period_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    period_end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    amount: Mapped[float] = mapped_column(Numeric(14, 2, asdecimal=False))  # total net amount of the invoice
+    travel_amount: Mapped[float | None] = mapped_column(Numeric(14, 2, asdecimal=False), nullable=True)  # part of it for travel
+    currency: Mapped[str] = mapped_column(String(3))
+    days: Mapped[float | None] = mapped_column(Numeric(8, 2, asdecimal=False), nullable=True)  # invoiced days, if Group 7 sends it
+    received_by: Mapped[str] = mapped_column(String(100))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    check_reported: Mapped[str | None] = mapped_column(String(12), nullable=True)  # last check status that went to Group 5
+
+
 class EventOutbox(Base):
     """US-07: events we publish (RequestStatusChanged, RequestSent, RequestSentKpi). Every event is stored here first, so
     nothing is lost; other groups can read them with GET /api/events. If a webhook address is set for the receiver, we also

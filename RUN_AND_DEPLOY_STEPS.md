@@ -70,7 +70,7 @@ git push origin Muhammad-Faraz-Abbasi
 | `SECRET_KEY` | a long random text (30+ characters) |
 | `SEED_CATALOGUE` | `true` |
 | `ENABLE_GROUP7_SUPPLIERS` | `true` (until Group 7 gives its real URL, then set `GROUP7_BASE_URL` and remove this) |
-| `API_KEYS` | `group1:<long key 1>;group3:<long key 3>;group5:<long key 5>:READER;group7:<long key 7>:OFFER_INTAKE` (one key per group; `:READER` = Group 5 only reads, but also reads the audit trail. Make the keys yourself, 30+ random characters. Give each group only its own key, in a private message) |
+| `API_KEYS` | `group1:<long key 1>;group3:<long key 3>;group5:<long key 5>:READER;group7:<long key 7>:OFFER_INTAKE;group2:<long key 2>:EVENT_READER;group4:<long key 4>:EVENT_READER` (one key per group; `:EVENT_READER` = Groups 2 and 4 only read the events sent to them (Group 3 can use its own key or get `group3:<key>:EVENT_READER`); `:READER` = Group 5 only reads, but also reads the audit trail. Make the keys yourself, 30+ random characters. Give each group only its own key, in a private message) |
 | `DATABASE_URL` | already set, do not change |
 
 2. GitHub, Actions, "Deploy backend to Azure", Run workflow, branch `main`. Wait for the green check (2 to 5 minutes). It builds the frontend again, so it must run after every merge.

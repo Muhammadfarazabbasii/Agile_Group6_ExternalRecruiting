@@ -121,6 +121,9 @@ export default function Dashboard({ userKey, userName, onNavigate }) {
         {isCM && overview && (<>
           <Kpi label="Waiting for your award" value={overview.awaitingAward.length} tone={overview.awaitingAward.length ? "attention" : ""} />
           <Kpi label="Waiting for the Hiring Manager" value={overview.awaitingSelection.length} hint="offers received, none selected" />
+          <Kpi label="Timesheets to check" value={overview.timesheetsPending} tone={overview.timesheetsPending ? "attention" : ""} />
+          <Kpi label="Invoice differences" value={overview.invoiceDifferences} tone={overview.invoiceDifferences ? "attention" : ""} />
+          <Kpi label="Budget warnings (80 %)" value={overview.budgetWarnings} tone={overview.budgetWarnings ? "attention" : ""} />
           <Kpi label="Orders" value={overview.orderCount} />
           {Object.entries(overview.totalBudget).map(([cur, v]) => <Kpi key={cur} label={`Order budget (${cur})`} value={v.toLocaleString(undefined, { maximumFractionDigits: 2 })} />)}
           <Kpi label="Sent to suppliers" value={count(requests, "SENT")} />

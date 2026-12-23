@@ -131,19 +131,14 @@ def test_unknown_offer_is_404(client, sent):
     assert select(client, "does-not-exist").status_code == 404
 
 
-def test_selection_is_in_the_audit_trail_and_creates_an_event_without_rates_or_names(client, sent):
+def test_selection_is_in_the_audit_trail_and_sends_no_event_yet(client, sent):
+    """US-11: the hand-over event (ExternalExpertSelected) starts when the order is created, not at the selection."""
     o = make(client, sent, 1)
     select(client, o["offerId"])
     log = client.get("/api/audit-log?entity=offer", headers=SOURCING_MANAGER).json()
     entry = next(e for e in log if e["action"] == "SELECT")
     assert entry["actor"] == "Ben" and REASON in entry["detail"] and o["offerId"] == entry["entity_id"]
-    ev = client.get("/api/events?event_type=ExternalExpertSelected", headers=SOURCING_MANAGER).json()
-    assert len(ev) == 1 and sorted(ev[0]["delivery"]) == ["group2", "group3", "group4", "group5"]
-    e = ev[0]
-    assert e["expertId"] == "exp-1" and e["requestId"] == sent["rid"] and e["supplierId"] == sent["supplier"]
-    assert e["roleId"] == sent["roles"]["Backend"] and e["seniorityLevel"] == "SENIOR" and e["contractId"]
-    assert e["startDate"] and e["endDate"] and e["expertPseudonymId"] == "ext-7f3a9c" and e["offerId"] == o["offerId"]
-    assert not {"dailyRate", "maxDailyRate", "displayName", "reason", "expertName"} & set(e)
+    assert client.get("/api/events?event_type=ExternalExpertSelected", headers=SOURCING_MANAGER).json() == []
 
 
 def test_no_event_when_the_selection_is_blocked(client, sent):

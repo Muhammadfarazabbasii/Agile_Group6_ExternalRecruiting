@@ -387,3 +387,21 @@ ul.plain li { padding: 4px 0; border-bottom: 1px solid var(--border); }
 .order-grid dd { margin: 0; }
 .award textarea { width: 100%; display: block; margin: 4px 0 10px; }
 .award label.checkbox { display: block; margin: 6px 0 10px; }
+
+/* US-11 hand-over */
+.handover { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.handover input[type=date], .handover input[type=number], .handover input[type=text] { display: block; margin: 4px 0 10px; max-width: 420px; width: 100%; }
+
+/* US-12 timesheets and invoices */
+.bar { position: relative; height: 12px; border-radius: 999px; background: #1a3033; overflow: hidden; margin: 8px 0; }
+.bar-fill { height: 100%; background: #3fbf9f; }
+.bar-fill.warn { background: #e0a93b; }
+.bar-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: #cfdcde; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+tr.diff td { background: rgba(224, 169, 59, 0.14); }
+.pill.approved { background: rgba(63, 191, 159, 0.18); color: #7be3d0; border-color: #2f8f78; }
+.pill.rejected { background: rgba(224, 90, 70, 0.16); color: #ffb8ae; border-color: #7a3b36; }
+.pill.submitted { background: rgba(224, 169, 59, 0.16); color: #f3d98a; border-color: #6b5a1f; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; align-items: end; margin: 8px 0; }
+.grid-form h4 { grid-column: 1 / -1; margin: 6px 0 0; }
