@@ -162,7 +162,8 @@ def test_send_stores_version_calls_group7_and_sets_status_sent(client, roles, re
     call = group7.received[0]
     assert call["id"] == rid and call["contractId"] == "fc-2027" and call["supplierId"] == ready["supplier_id"]
     assert call["contractVersionId"] == ready["version"]["id"] and call["roleId"] == roles["Backend"]
-    assert call["seniority"] == "SENIOR" and call["status"] == "open" and call["maxDailyRate"] == 100
+    assert call["seniority"] == "SENIOR" and call["status"] == "open" and call["maxDailyRate"] == {"amount": 100, "currency": "EUR"}
+    assert call["responseDeadline"].endswith("T23:59:59Z") and "currency" not in call
 
 
 def test_stored_version_stays_when_the_contract_moves_to_a_new_version(client, roles, ready, group7):
